@@ -1,0 +1,20 @@
+[Unit]
+Description=Apple Watch Doctor backend (Spring Boot)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/appwatchdoctor
+EnvironmentFile=/opt/appwatchdoctor/app.env
+Environment=TZ=Asia/Shanghai
+ExecStart=/usr/bin/java -Xmx384m -Xss512k -XX:MaxMetaspaceSize=160m -XX:+UseSerialGC -Djava.awt.headless=true -jar /opt/appwatchdoctor/app/appwatchdoctor.jar
+Restart=always
+RestartSec=5
+SuccessExitStatus=143
+StandardOutput=append:/opt/appwatchdoctor/logs/app.log
+StandardError=append:/opt/appwatchdoctor/logs/app.log
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

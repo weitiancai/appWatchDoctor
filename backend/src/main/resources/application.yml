@@ -1,0 +1,44 @@
+server:
+  port: ${SERVER_PORT:18080}
+  compression:
+    enabled: true
+  error:
+    include-message: always
+
+spring:
+  application:
+    name: appwatchdoctor
+  datasource:
+    url: jdbc:h2:file:${WATCHDOCTOR_DATA_DIR:./data}/watchdoctor;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+    hikari:
+      maximum-pool-size: 4
+      minimum-idle: 1
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:schema.sql
+      continue-on-error: false
+  servlet:
+    multipart:
+      max-file-size: 500MB
+      max-request-size: 500MB
+  jackson:
+    default-property-inclusion: non_null
+    serialization:
+      write-dates-as-timestamps: false
+
+logging:
+  level:
+    root: INFO
+    com.appwatchdoctor: INFO
+
+watchdoctor:
+  admin-username: ${ADMIN_USERNAME:admin}
+  admin-password: ${ADMIN_PASSWORD:watchdoctor}
+  ingest-key: ${INGEST_KEY:}
+  jwt-secret: ${JWT_SECRET:}
+  data-dir: ${WATCHDOCTOR_DATA_DIR:./data}
+  scheduler-enabled: ${SCHEDULER_ENABLED:true}
