@@ -180,8 +180,17 @@ public class ApiController {
     // ============================================================ metrics
 
     @GetMapping("/metrics/catalog")
-    public List<MetricCatalog.MetricDef> catalog() {
-        return MetricCatalog.all();
+    public List<MetricCatalog.MetricDef> catalog(@AuthenticationPrincipal Long userId) {
+        List<MetricCatalog.MetricDef> out = new ArrayList<>(MetricCatalog.all());
+        java.util.Set<String> known = new java.util.HashSet<>();
+        for (MetricCatalog.MetricDef d : out) known.add(d.code());
+        for (String m : db.distinctMetrics(userId)) {
+            if (known.contains(m) || m.startsWith("sleep_")) continue;
+            // custom metric created through manual measurements (e.g. 腹肌个数)
+            out.add(new MetricCatalog.MetricDef(m, m, "", "自定义", 1, "neutral", "自定义指标（手动记录 / 自定义目标）"));
+            known.add(m);
+        }
+        return out;
     }
 
     @GetMapping("/metrics/series")
@@ -317,16 +326,20 @@ public class ApiController {
         if (req.metric() == null || req.metric().isBlank() || req.targetValue() == null || req.targetDate() == null) {
             return ResponseEntity.badRequest().body(Map.of("error", "请填写指标、目标值与目标日期"));
         }
+        String goalMetric = MetricCatalog.haeNameToCode(req.metric().trim());
+        if (goalMetric.length() > 64) {
+            return ResponseEntity.badRequest().body(Map.of("error", "指标名称过长（最多 64 个字符）"));
+        }
         LocalDate startDate = parseDate(req.startDate(), LocalDate.now());
         LocalDate targetDate = parseDate(req.targetDate(), null);
         if (targetDate == null) return ResponseEntity.badRequest().body(Map.of("error", "目标日期格式不正确"));
         if (!targetDate.isAfter(startDate)) return ResponseEntity.badRequest().body(Map.of("error", "目标日期必须晚于开始日期"));
         Double startValue = req.startValue();
         if (startValue == null) {
-            Map<String, Object> latest = db.latestSample(userId, req.metric()).map(Json::row).orElse(null);
+            Map<String, Object> latest = db.latestSample(userId, goalMetric).map(Json::row).orElse(null);
             if (latest != null) startValue = dbl(latest.get("val"));
         }
-        long id = db.insertGoal(userId, req.metric(), startValue, req.targetValue(), startDate, targetDate, req.note());
+        long id = db.insertGoal(userId, goalMetric, startValue, req.targetValue(), startDate, targetDate, req.note());
         return ResponseEntity.ok(goalService.view(userId, id, true));
     }
 
@@ -334,7 +347,7 @@ public class ApiController {
     public ResponseEntity<?> updateGoal(@AuthenticationPrincipal Long userId, @PathVariable long id, @RequestBody GoalRequest req) {
         Map<String, Object> cur = db.goal(userId, id).map(Json::row).orElse(null);
         if (cur == null) return ResponseEntity.status(404).body(Map.of("error", "not found"));
-        String metric = req.metric() != null ? req.metric() : String.valueOf(cur.get("metric"));
+        String metric = req.metric() != null && !req.metric().isBlank() ? MetricCatalog.haeNameToCode(req.metric().trim()) : String.valueOf(cur.get("metric"));
         Double startValue = req.startValue() != null ? req.startValue() : dbl(cur.get("start_value"));
         double targetValue = req.targetValue() != null ? req.targetValue() : nz(dbl(cur.get("target_value")));
         LocalDate startDate = parseDate(req.startDate(), RuleEngine.toLocalDate(cur.get("start_date")));
@@ -360,10 +373,14 @@ public class ApiController {
         if (req.metric() == null || req.metric().isBlank() || req.value() == null) {
             return ResponseEntity.badRequest().body(Map.of("error", "请填写指标和数值"));
         }
+        String metricName = req.metric().trim();
+        if (metricName.length() > 64) {
+            return ResponseEntity.badRequest().body(Map.of("error", "指标名称过长（最多 64 个字符）"));
+        }
         LocalDateTime ts = IngestService.parseDateTime(req.ts());
         if (ts == null) ts = LocalDateTime.now().withSecond(0).withNano(0);
         double v = req.value();
-        String metric = MetricCatalog.haeNameToCode(req.metric());
+        String metric = MetricCatalog.haeNameToCode(metricName);
         if (("body_fat_pct".equals(metric) || "oxygen_saturation".equals(metric)) && v > 0 && v <= 1.5) v = v * 100;
         MetricCatalog.MetricDef def = MetricCatalog.get(metric);
         db.upsertSample(userId, metric, ts, v, null, null, def != null ? def.unit() : "", "manual", false);

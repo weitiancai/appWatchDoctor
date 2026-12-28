@@ -1,4 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
+
+let _uid = 0
+const nextId = (prefix: string) => `${prefix}${++_uid}`
 
 export type Pt = { date: string; value: number | null }
 
@@ -28,7 +31,7 @@ export function Sparkline({ values, color = '#0b7a75', height = 40 }: { values: 
   const pts = clean.map((v, i) => [i * stepX, height - 4 - ((v - min) / span) * (height - 8)] as const)
   const d = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ')
   const area = `${d} L${w},${height} L0,${height} Z`
-  const id = useMemo(() => 'sp' + Math.random().toString(36).slice(2, 8), [])
+  const id = nextId('sp')
   return (
     <svg className="spark" viewBox={`0 0 ${w} ${height}`} preserveAspectRatio="none" style={{ height, width: '100%' }}>
       <defs>
@@ -93,7 +96,7 @@ export function LineChart({
 
   const line = clean.map((p, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ')
   const area = `${line} L${x(clean.length - 1).toFixed(1)},${padT + innerH} L${x(0).toFixed(1)},${padT + innerH} Z`
-  const gid = useMemo(() => 'lg' + Math.random().toString(36).slice(2, 8), [])
+  const gid = nextId('lg')
 
   const ticks = 4
   const yTicks = Array.from({ length: ticks + 1 }, (_, i) => min + ((max - min) * i) / ticks)
@@ -107,7 +110,7 @@ export function LineChart({
     setHover(idx)
   }
 
-  const hv = hover !== null ? clean[hover] : null
+  const hv = hover !== null && hover >= 0 && hover < clean.length ? clean[hover] : null
 
   return (
     <div className="chart-wrap" ref={boxRef} style={{ height }}>

@@ -86,13 +86,15 @@ Health Auto Export 格式（节选）：
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/api/dashboard?date=YYYY-MM-DD` | 仪表盘聚合：8 张指标卡（value/baseline/deltaPct/status/spark）、近 14 天 findings、报告摘要、目标可行性、睡眠、ECG、运动、alerts、接入日志、newestSample、sampleCount |
-| GET | `/api/metrics/catalog` | 指标字典：`[{code,name,unit,group,precision,better,desc}]` |
+| GET | `/api/metrics/catalog` | 指标字典：`[{code,name,unit,group,precision,better,desc}]`；内置 35 项 + 数据库里出现过的**自定义指标**（`group=自定义`，name=code） |
 | GET | `/api/metrics/series?metric=&from=&to=` | 日级序列 `{metric,from,to,points:[{date,avg,min,max,count}],median,count,meta}`；`sleep_*` 伪指标由睡眠表计算 |
 | GET | `/api/metrics/raw?metric=&from=&to=&limit=200` | 原始样本（新→旧） |
 | GET | `/api/sleep?from=&to=` | 睡眠夜表 |
 | GET | `/api/workouts?from=&to=` | 运动记录 |
 | GET | `/api/ecg` | 心电图记录（最近 100 条） |
 | GET | `/api/findings?from=&to=` | 规则发现 |
+
+自定义指标：`POST /api/goals` 与 `POST /api/measurements` 的 `metric` 可直接传任意中文/英文名称（如 `腹肌个数`），也会把内置指标的**中文名**自动映射到规范名（`腰围`→`waist_cm`、`体重`→`weight_kg`）；名称最长 64 字符。
 
 指标命名（规范名）：`heart_rate` `resting_heart_rate` `hrv_sdnn` `heart_rate_recovery` `walking_heart_rate` `oxygen_saturation` `respiratory_rate` `breathing_disturbances` `vo2_max` `step_count` `active_energy` `basal_energy` `exercise_minutes` `distance_km` `flights_climbed` `weight_kg` `body_fat_pct` `lean_mass_kg` `waist_cm` `skeletal_muscle_kg` `wrist_temp_c` `atrial_fibrillation_burden` `audio_exposure` `headphone_audio` `systolic` `diastolic` `blood_glucose`，睡眠伪指标：`sleep_asleep_min` `sleep_deep_min` `sleep_rem_min` `sleep_efficiency`。
 
@@ -113,7 +115,7 @@ HAE 名称映射：`heart_rate_variability→hrv_sdnn`、`blood_oxygen_saturatio
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/api/goals` | 目标列表（含可行性评估字段） |
-| GET | `/api/goals/{id}` | 单个目标 + `series`（历史点，用于绘图） |
+| GET | `/api/goals/{id}` | 单个目标 + `series`（历史点，用于绘图；回归窗口为最近 90 天，目标早于 90 天则从开始日前 7 天算起） |
 | POST | `/api/goals` | `{"metric":"weight_kg","targetValue":69,"targetDate":"2027-03-31","startDate":"2026-12-28","note":"..."}`；`startValue` 省略时取最新测量 |
 | PUT | `/api/goals/{id}` | 同上字段，任意子集；`status`：`active` / `done` / `cancelled` |
 | DELETE | `/api/goals/{id}` | 删除 |

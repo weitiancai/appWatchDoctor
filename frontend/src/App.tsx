@@ -9,6 +9,7 @@ import Goals from './pages/Goals'
 import History from './pages/History'
 import Settings from './pages/Settings'
 import Ask from './pages/Ask'
+import ErrorBoundary from './components/ErrorBoundary'
 
 const NAV = [
   { to: '/dashboard', label: '概览', icon: '◎' },
@@ -95,16 +96,19 @@ export default function App() {
         </div>
       </aside>
       <main className="main">
-        <Routes>
-          <Route path="/dashboard" element={<Dashboard />} />
-          <Route path="/trends" element={<Trends />} />
-          <Route path="/reports" element={<Reports />} />
-          <Route path="/goals" element={<Goals />} />
-          <Route path="/ask" element={<Ask />} />
-          <Route path="/history" element={<History />} />
-          <Route path="/settings" element={<Settings />} />
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
-        </Routes>
+        {/* key=pathname resets the boundary when switching pages */}
+        <ErrorBoundary key={loc.pathname}>
+          <Routes>
+            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/trends" element={<Trends />} />
+            <Route path="/reports" element={<Reports />} />
+            <Route path="/goals" element={<Goals />} />
+            <Route path="/ask" element={<Ask />} />
+            <Route path="/history" element={<History />} />
+            <Route path="/settings" element={<Settings />} />
+            <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          </Routes>
+        </ErrorBoundary>
       </main>
     </div>
   )

@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { api, fmt, fmtTime, todayStr, severityClass, SEVERITY_LABEL } from '../api'
-import { MANUAL_METRICS, metricLabel } from '../labels'
+import { MANUAL_METRICS, datalistOptions, metricLabel, resolveMetricInput } from '../labels'
 
 const TABS = [
   { v: 'manual', label: '手动记录' },
@@ -28,11 +28,15 @@ export default function History() {
   const [metric, setMetric] = useState('')
   const [from, setFrom] = useState(todayStr(-7))
   const [to, setTo] = useState(todayStr(0))
-  const [measure, setMeasure] = useState({ metric: 'weight_kg', value: '', ts: nowLocal() })
+  const [measure, setMeasure] = useState({ metricText: '体重', value: '', ts: nowLocal() })
 
   useEffect(() => {
-    api('/metrics/catalog').then(setCatalog).catch(() => {})
+    api('/metrics/catalog').then((c) => setCatalog(Array.isArray(c) ? c : [])).catch(() => {})
   }, [])
+  const manualOptions = useMemo(() => datalistOptions(catalog, MANUAL_METRICS.map((m) => m.code)), [catalog])
+  const resolvedMetric = resolveMetricInput(measure.metricText, catalog)
+  const resolvedManualMeta = catalog.find((c: any) => c.code === resolvedMetric)
+  const resolvedManualUnit = resolvedManualMeta?.unit ?? metricLabel(resolvedMetric).unit
 
   const load = () => {
     setLoading(true); setErr('')
@@ -53,11 +57,15 @@ export default function History() {
     e.preventDefault()
     setErr(''); setMsg('')
     try {
+      const metric = resolveMetricInput(measure.metricText, catalog)
+      if (!metric) { setErr('请填写指标名称'); return }
       const ts = measure.ts ? measure.ts + ':00' : undefined
-      await api('/measurements', { method: 'POST', body: { metric: measure.metric, value: Number(measure.value), ts } })
-      setMsg(`已记录 ${metricLabel(measure.metric).name} ${measure.value} ${metricLabel(measure.metric).unit}`)
+      await api('/measurements', { method: 'POST', body: { metric, value: Number(measure.value), ts } })
+      setMsg(`已记录 ${metricLabel(metric).name || metric} ${measure.value} ${resolvedManualUnit || ''}`)
       setMeasure({ ...measure, value: '' })
       if (tab === 'manual') load()
+      // refresh catalog so a brand-new custom metric shows up in the dropdown lists
+      api('/metrics/catalog').then((c) => setCatalog(Array.isArray(c) ? c : [])).catch(() => {})
     } catch (e: any) {
       setErr(e.message)
     }
@@ -91,13 +99,21 @@ export default function History() {
 
       {tab === 'manual' && (
         <form className="card form inline-form" onSubmit={addMeasure}>
-          <label className="field"><span>指标</span>
-            <select value={measure.metric} onChange={(e) => setMeasure({ ...measure, metric: e.target.value })}>
-              {MANUAL_METRICS.map((m) => <option key={m.code} value={m.code}>{m.name}</option>)}
-            </select>
+          <label className="field"><span>指标（可下拉选择或直接输入自定义指标）</span>
+            <input
+              list="manual-metric-options"
+              required
+              value={measure.metricText}
+              onChange={(e) => setMeasure({ ...measure, metricText: e.target.value })}
+              placeholder="如 体重 / 腰围 / 腹肌个数"
+              autoComplete="off"
+            />
+            <datalist id="manual-metric-options">
+              {manualOptions.map((o) => <option key={o.value} value={o.value}>{o.hint}</option>)}
+            </datalist>
           </label>
-          <label className="field"><span>数值</span>
-            <input type="number" step="0.01" required value={measure.value} onChange={(e) => setMeasure({ ...measure, value: e.target.value })} placeholder="例如 71.8" />
+          <label className="field"><span>数值{resolvedManualUnit ? `（${resolvedManualUnit}）` : ''}</span>
+            <input type="number" step="any" required value={measure.value} onChange={(e) => setMeasure({ ...measure, value: e.target.value })} placeholder="例如 71.8" />
           </label>
           <label className="field"><span>时间</span>
             <input type="datetime-local" value={measure.ts} onChange={(e) => setMeasure({ ...measure, ts: e.target.value })} />

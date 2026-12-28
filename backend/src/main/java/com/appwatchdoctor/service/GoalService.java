@@ -67,8 +67,9 @@ public class GoalService {
         out.put("note", col(g, "note"));
         out.put("status", status);
 
-        // gather series from startDate (or 120 days ago when start is older) until today
-        LocalDate from = startDate.minusDays(7);
+        // use at least the last 90 days of history (so a goal created "today" still sees past measurements),
+        // and everything since startDate when the goal is older than 90 days
+        LocalDate from = startDate.isBefore(today.minusDays(90)) ? startDate.minusDays(7) : today.minusDays(90);
         LocalDate to = today.isAfter(targetDate) ? today : targetDate;
         List<double[]> pts = new ArrayList<>(); // [epochDay, value]
         List<Map<String, Object>> series = new ArrayList<>();

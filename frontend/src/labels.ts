@@ -57,3 +57,45 @@ export const MANUAL_METRICS = [
 ]
 
 export const WEEKDAYS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
+
+/** Resolves a free-text metric input (Chinese name, English code or custom text) to a metric code. */
+export function resolveMetricInput(input: string, catalog: any[]): string {
+  const t = (input || '').trim()
+  if (!t) return ''
+  const list = catalog || []
+  const hit =
+    list.find((c) => c.code === t) ||
+    list.find((c) => c.name === t) ||
+    list.find((c) => String(c.code).toLowerCase() === t.toLowerCase()) ||
+    list.find((c) => String(c.name).toLowerCase() === t.toLowerCase())
+  if (hit) return hit.code
+  // static fallback (catalog not loaded yet): 体重 -> weight_kg, 腰围 -> waist_cm ...
+  for (const [code, m] of Object.entries(METRIC_LABELS)) {
+    if (m.name === t || code.toLowerCase() === t.toLowerCase()) return code
+  }
+  return t
+}
+
+export function catalogOptionLabel(c: any): string {
+  return c.unit ? `${c.name}（${c.unit}）` : c.name
+}
+
+/** Datalist options: preferred codes first, then the rest of the catalog (incl. custom metrics found in DB). */
+export function datalistOptions(catalog: any[], preferred: string[] = []): { value: string; hint: string }[] {
+  const list = catalog || []
+  const out: { value: string; hint: string }[] = []
+  const seen = new Set<string>()
+  for (const code of preferred) {
+    const c = list.find((x) => x.code === code)
+    const ml = metricLabel(code)
+    out.push({ value: c ? c.name : ml.name, hint: c ? catalogOptionLabel(c) : `${ml.name}（${ml.unit}）` })
+    seen.add(code)
+  }
+  for (const c of list) {
+    if (seen.has(c.code)) continue
+    if (String(c.code).startsWith('sleep_')) continue
+    out.push({ value: c.name, hint: catalogOptionLabel(c) })
+    seen.add(c.code)
+  }
+  return out
+}

@@ -17,6 +17,27 @@ export default function Trends() {
   const [data, setData] = useState<any>(null)
   const [err, setErr] = useState('')
   const [loading, setLoading] = useState(false)
+  const [catalog, setCatalog] = useState<any[]>([])
+
+  useEffect(() => {
+    api('/metrics/catalog').then((c) => setCatalog(Array.isArray(c) ? c : [])).catch(() => {})
+  }, [])
+
+  const options = useMemo(() => {
+    const seen = new Set<string>()
+    const out: { code: string; label: string }[] = []
+    for (const m of TREND_METRICS) {
+      const c = catalog.find((x: any) => x.code === m)
+      out.push({ code: m, label: c ? (c.unit ? `${c.name}（${c.unit}）` : c.name) : metricLabel(m).name })
+      seen.add(m)
+    }
+    for (const c of catalog) {
+      if (seen.has(c.code) || String(c.code).startsWith('sleep_')) continue
+      out.push({ code: c.code, label: c.unit ? `${c.name}（${c.unit}）` : c.name })
+      seen.add(c.code)
+    }
+    return out
+  }, [catalog])
 
   useEffect(() => {
     setLoading(true)
@@ -27,7 +48,9 @@ export default function Trends() {
       .finally(() => setLoading(false))
   }, [metric, days])
 
-  const ml = metricLabel(metric)
+  const meta = data?.meta
+  const fallback = metricLabel(metric)
+  const ml = meta ? { name: meta.name || fallback.name, unit: meta.unit ?? '', precision: meta.precision ?? 1 } : fallback
   const points = useMemo(() => {
     if (!data?.points) return []
     return data.points.map((p: any) => ({ date: String(p.date).slice(5), value: p.avg }))
@@ -54,8 +77,8 @@ export default function Trends() {
         </div>
         <div className="head-actions">
           <select className="select" value={metric} onChange={(e) => setMetric(e.target.value)}>
-            {TREND_METRICS.map((m) => (
-              <option key={m} value={m}>{metricLabel(m).name}</option>
+            {options.map((o) => (
+              <option key={o.code} value={o.code}>{o.label}</option>
             ))}
           </select>
           <div className="seg">

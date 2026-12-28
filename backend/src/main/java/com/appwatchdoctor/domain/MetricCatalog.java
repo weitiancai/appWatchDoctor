@@ -95,9 +95,16 @@ public final class MetricCatalog {
 
     public static String haeNameToCode(String haeName) {
         if (haeName == null) return null;
-        String n = haeName.trim().toLowerCase();
+        String raw = haeName.trim();
+        if (raw.isEmpty()) return raw;
+        String n = raw.toLowerCase();
         if (HAE_NAME_MAP.containsKey(n)) return HAE_NAME_MAP.get(n);
         if (DEFS.containsKey(n)) return n;
-        return n;
+        // also accept the Chinese display name, e.g. "腰围" -> waist_cm
+        for (MetricDef d : DEFS.values()) {
+            if (d.name().equals(raw)) return d.code();
+        }
+        // unknown / custom metric: keep the user's text as the metric code
+        return raw;
     }
 }
