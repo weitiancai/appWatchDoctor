@@ -130,6 +130,23 @@ systemctl start appwatchdoctor
 
 不停机热备可使用 H2 的 `SCRIPT TO`，或接受每天一次秒级停机。恢复：把备份文件放回 `data/` 并重启，**不要**放 `watchdoctor.lock.db`。
 
+## 7.1 大文件导入（export.xml，1GB+）
+
+```bash
+# 本机：gzip + 分块 + 重试 + sha256 校验，产物在服务器 /opt/appwatchdoctor/import/export.xml.gz
+nohup ./scripts/upload-export.sh "/path/to/导出.xml" > /tmp/awd-upload.log 2>&1 &
+
+# 服务器：后台流式导入（约 45 秒 / 267 万条）；replace=true 会先清掉上次 xml 导入的数据
+ssh root@139.9.131.21
+nohup bash -c 'curl -s --max-time 7200 -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d "{\"path\":\"/opt/appwatchdoctor/import/export.xml.gz\",\"replace\":true}" \
+  http://127.0.0.1:18080/api/admin/import-xml-path' > /opt/appwatchdoctor/logs/import-result.json 2>&1 &
+```
+
+- 导入后 H2 库约 1.4GB（270 万行样本）；磁盘 29GB 富余，可随时删掉 `import/export.xml*` 释放空间（导入不依赖它）
+- 目录白名单：接口只接受 `/opt/appwatchdoctor/import/` 下的路径（`WATCHDOCTOR_IMPORT_DIR` 可改）
+- 进度：`grep "xml import" /opt/appwatchdoctor/logs/app.log`
+
 ## 8. 安全建议
 
 - 立刻在网页「配置 → 登录密码」改掉初始密码

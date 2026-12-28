@@ -59,6 +59,16 @@ public final class MetricCatalog {
         def("audio_exposure", "环境噪音", "dB", "听力", 0, "lower", "环境声暴露水平");
         def("headphone_audio", "耳机音量", "dB", "听力", 0, "lower", "耳机音频暴露水平");
         def("mindful_minutes", "正念分钟", "分钟", "心理", 0, "higher", "正念/呼吸练习时长");
+        def("stand_minutes", "站立时间", "分钟", "活动", 0, "higher", "一天中起身站立活动的时间");
+        def("stand_hours", "站立达标小时", "小时", "活动", 0, "higher", "每小时起身活动 1 分钟达标的小时数");
+        def("cycling_distance_km", "骑行距离", "km", "活动", 2, "higher", "骑行累计距离");
+        def("physical_effort", "体力活动强度", "MET·min", "活动", 0, "higher", "以 MET 加权的体力活动量");
+        def("walking_speed", "步行速度", "km/h", "步态", 2, "higher", "日常步行速度");
+        def("walking_step_length", "步幅", "cm", "步态", 1, "higher", "步行步幅长度");
+        def("walking_asymmetry_pct", "步行不对称性", "%", "步态", 1, "lower", "左右脚步行时间的不对称比例");
+        def("walking_double_support_pct", "双支撑时间占比", "%", "步态", 1, "lower", "双脚同时着地时间占比");
+        def("stair_speed_up", "上楼速度", "m/s", "步态", 2, "higher", "上楼梯速度");
+        def("stair_speed_down", "下楼速度", "m/s", "步态", 2, "higher", "下楼梯速度");
 
         HAE_NAME_MAP.put("heart_rate", "heart_rate");
         HAE_NAME_MAP.put("resting_heart_rate", "resting_heart_rate");
@@ -87,9 +97,31 @@ public final class MetricCatalog {
         HAE_NAME_MAP.put("headphone_audio_exposure", "headphone_audio");
         HAE_NAME_MAP.put("mindful_minutes", "mindful_minutes");
         HAE_NAME_MAP.put("blood_glucose", "blood_glucose");
+        HAE_NAME_MAP.put("apple_stand_time", "stand_minutes");
+        HAE_NAME_MAP.put("apple_stand_hour", "stand_hours");
+        HAE_NAME_MAP.put("cycling_distance", "cycling_distance_km");
+        HAE_NAME_MAP.put("physical_effort", "physical_effort");
+        HAE_NAME_MAP.put("stair_speed_up", "stair_speed_up");
+        HAE_NAME_MAP.put("stair_speed_down", "stair_speed_down");
+        HAE_NAME_MAP.put("walking_asymmetry_percentage", "walking_asymmetry_pct");
+        HAE_NAME_MAP.put("walking_double_support_percentage", "walking_double_support_pct");
+        HAE_NAME_MAP.put("walking_speed", "walking_speed");
+        HAE_NAME_MAP.put("walking_step_length", "walking_step_length");
+        HAE_NAME_MAP.put("stand_minutes", "stand_minutes");
+        HAE_NAME_MAP.put("stand_hours", "stand_hours");
+        HAE_NAME_MAP.put("cycling_distance_km", "cycling_distance_km");
     }
 
     public static List<MetricDef> all() { return new ArrayList<>(DEFS.values()); }
+
+    /** Metrics whose daily value is a SUM of samples (counts/energy/distance...), not an average. */
+    private static final java.util.Set<String> CUMULATIVE = java.util.Set.of(
+            "step_count", "active_energy", "basal_energy", "exercise_minutes", "distance_km",
+            "cycling_distance_km", "flights_climbed", "stand_minutes", "stand_hours", "mindful_minutes");
+
+    public static boolean isCumulative(String metric) {
+        return metric != null && CUMULATIVE.contains(metric);
+    }
 
     public static MetricDef get(String code) { return DEFS.get(code); }
 

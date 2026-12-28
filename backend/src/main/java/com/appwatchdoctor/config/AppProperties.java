@@ -9,6 +9,7 @@ public class AppProperties {
     private String ingestKey = "";
     private String jwtSecret = "";
     private String dataDir = "./data";
+    private String importDir = "/opt/appwatchdoctor/import";
     private boolean schedulerEnabled = true;
 
     public String getAdminUsername() { return adminUsername; }
@@ -21,6 +22,8 @@ public class AppProperties {
     public void setJwtSecret(String v) { this.jwtSecret = v; }
     public String getDataDir() { return dataDir; }
     public void setDataDir(String v) { this.dataDir = v; }
+    public String getImportDir() { return importDir; }
+    public void setImportDir(String v) { this.importDir = v; }
     public boolean isSchedulerEnabled() { return schedulerEnabled; }
     public void setSchedulerEnabled(boolean v) { this.schedulerEnabled = v; }
 }

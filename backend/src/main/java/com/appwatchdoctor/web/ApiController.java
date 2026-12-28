@@ -576,6 +576,36 @@ public class ApiController {
         return testDataService.purge(userId);
     }
 
+    @org.springframework.beans.factory.annotation.Value("${watchdoctor.import-dir:/opt/appwatchdoctor/import}")
+    private String importDir;
+
+    /** Server-side import of a large export.xml already uploaded to the import directory (admin only). */
+    @PostMapping("/admin/import-xml-path")
+    public ResponseEntity<?> importXmlPath(@AuthenticationPrincipal Long userId, @RequestBody Map<String, String> body) {
+        String raw = body.getOrDefault("path", "").trim();
+        if (raw.isEmpty()) return ResponseEntity.badRequest().body(Map.of("error", "缺少 path"));
+        java.nio.file.Path p = java.nio.file.Path.of(raw).toAbsolutePath().normalize();
+        java.nio.file.Path allowed = java.nio.file.Path.of(importDir).toAbsolutePath().normalize();
+        if (!p.startsWith(allowed)) return ResponseEntity.badRequest().body(Map.of("error", "只允许导入 " + allowed + " 目录下的文件"));
+        if (!java.nio.file.Files.isRegularFile(p)) return ResponseEntity.status(404).body(Map.of("error", "文件不存在: " + p));
+        boolean replace = "true".equalsIgnoreCase(String.valueOf(body.getOrDefault("replace", "false")));
+        try (java.io.InputStream fin = java.nio.file.Files.newInputStream(p);
+             java.io.InputStream in = p.getFileName().toString().endsWith(".gz")
+                     ? new java.util.zip.GZIPInputStream(new java.io.BufferedInputStream(fin, 1 << 16))
+                     : new java.io.BufferedInputStream(fin, 1 << 16)) {
+            return ResponseEntity.ok(xmlImportService.importXml(userId, in, replace));
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body(Map.of("error", "解析失败: " + e.getMessage()));
+        }
+    }
+
+    /** Removes all samples of one metric (e.g. to clean up a mis-named custom metric). */
+    @DeleteMapping("/admin/metrics/{metric}")
+    public Map<String, Object> deleteMetric(@AuthenticationPrincipal Long userId, @PathVariable String metric) {
+        int n = db.deleteSamplesByMetric(userId, metric);
+        return Map.of("ok", true, "deleted", n);
+    }
+
     @PostMapping("/admin/import-xml")
     public ResponseEntity<?> importXml(@AuthenticationPrincipal Long userId, @RequestParam("file") MultipartFile file) {
         if (file == null || file.isEmpty()) return ResponseEntity.badRequest().body(Map.of("error", "请选择 export.xml 文件"));

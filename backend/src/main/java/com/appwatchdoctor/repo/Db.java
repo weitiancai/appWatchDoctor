@@ -96,11 +96,40 @@ public class Db {
                 userId, metric, Timestamp.valueOf(ts), value, vMin, vMax, unit, source == null ? "hae" : source, test);
     }
 
+    /** Batch upsert (same semantics as {@link #upsertSample}); args = [userId, metric, ts, val, vMin, vMax, unit, source, test]. */
+    public void upsertSamplesBatch(List<Object[]> batchArgs) {
+        if (batchArgs == null || batchArgs.isEmpty()) return;
+        jdbc.batchUpdate("MERGE INTO raw_samples (user_id, metric, ts, val, v_min, v_max, unit, source, test) KEY(user_id, metric, ts, source) VALUES (?,?,?,?,?,?,?,?,?)", batchArgs);
+    }
+
     public List<Map<String, Object>> dailySeries(long userId, String metric, LocalDate from, LocalDate to) {
+        Timestamp f = Timestamp.valueOf(from.atStartOfDay());
+        Timestamp t = Timestamp.valueOf(to.plusDays(1).atStartOfDay());
+        if (com.appwatchdoctor.domain.MetricCatalog.isCumulative(metric)) {
+            // cumulative metrics: sum samples per (day, source), then take the max across sources so that
+            // the XML raw records and the HAE daily summary (or watch vs iPhone) are never double counted
+            return jdbc.queryForList(
+                    "SELECT d, MAX(s) AS avg, MIN(s) AS min, MAX(s) AS max, SUM(c) AS cnt FROM (" +
+                    "  SELECT CAST(ts AS DATE) AS d, source, SUM(COALESCE(val,0)) AS s, COUNT(*) AS c " +
+                    "  FROM raw_samples WHERE user_id=? AND metric=? AND ts >= ? AND ts < ? GROUP BY CAST(ts AS DATE), source" +
+                    ") t GROUP BY d ORDER BY d",
+                    userId, metric, f, t);
+        }
         return jdbc.queryForList(
                 "SELECT CAST(ts AS DATE) AS d, AVG(val) AS avg, MIN(COALESCE(v_min, val)) AS min, MAX(COALESCE(v_max, val)) AS max, COUNT(*) AS cnt " +
                 "FROM raw_samples WHERE user_id=? AND metric=? AND ts >= ? AND ts < ? GROUP BY CAST(ts AS DATE) ORDER BY d",
-                userId, metric, Timestamp.valueOf(from.atStartOfDay()), Timestamp.valueOf(to.plusDays(1).atStartOfDay()));
+                userId, metric, f, t);
+    }
+
+    /** Deletes everything imported from Apple's export.xml (samples with source xml / xml:watch / xml:other, xml sleep, xml workouts). */
+    public void deleteXmlData(long userId) {
+        jdbc.update("DELETE FROM raw_samples WHERE user_id=? AND (source='xml' OR source LIKE 'xml:%')", userId);
+        jdbc.update("DELETE FROM sleep_sessions WHERE user_id=? AND source='xml'", userId);
+        jdbc.update("DELETE FROM workouts WHERE user_id=? AND external_id LIKE 'xml-%'", userId);
+    }
+
+    public int deleteSamplesByMetric(long userId, String metric) {
+        return jdbc.update("DELETE FROM raw_samples WHERE user_id=? AND metric=?", userId, metric);
     }
 
     public List<Map<String, Object>> dailySeriesAll(long userId, String metric, LocalDate from, LocalDate to) {

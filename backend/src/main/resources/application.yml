@@ -41,4 +41,5 @@ watchdoctor:
   ingest-key: ${INGEST_KEY:}
   jwt-secret: ${JWT_SECRET:}
   data-dir: ${WATCHDOCTOR_DATA_DIR:./data}
+  import-dir: ${WATCHDOCTOR_IMPORT_DIR:/opt/appwatchdoctor/import}
   scheduler-enabled: ${SCHEDULER_ENABLED:true}

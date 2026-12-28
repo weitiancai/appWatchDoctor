@@ -334,7 +334,7 @@ public class IngestService {
 
     private static double orZero(Double d) { return d == null ? 0 : d; }
 
-    private static double[] normalize(String metric, double v, String unit) {
+    public static double[] normalize(String metric, double v, String unit) {
         String u = unit == null ? "" : unit.trim().toLowerCase();
         if (metric == null) return new double[]{v};
         switch (metric) {
@@ -356,7 +356,7 @@ public class IngestService {
         return new double[]{v};
     }
 
-    private static String canonicalUnit(String metric, String givenUnit) {
+    public static String canonicalUnit(String metric, String givenUnit) {
         MetricCatalog.MetricDef def = MetricCatalog.get(metric);
         String unit = def != null ? def.unit() : (givenUnit == null ? "" : givenUnit);
         if (unit.length() > 32) unit = unit.substring(0, 32);

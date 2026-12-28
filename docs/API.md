@@ -78,7 +78,8 @@ Health Auto Export 格式（节选）：
 `multipart/form-data`，字段 `file` = Apple「健康」导出的 `export.xml`。流式解析（StAX），导入数量型 Record 与 Workout：
 
 - 映射：`HKQuantityTypeIdentifierHeartRate→heart_rate`、`RestingHeartRate→resting_heart_rate`、`HeartRateVariabilitySDNN→hrv_sdnn`、`OxygenSaturation→oxygen_saturation`、`RespiratoryRate→respiratory_rate`、`VO2Max→vo2_max`、`StepCount→step_count`、`ActiveEnergyBurned→active_energy`、`BodyMass→weight_kg`、`BodyFatPercentage→body_fat_pct` 等（完整表见 `XmlImportService.HK_MAP`）
-- 睡眠 `HKCategoryTypeIdentifierSleepAnalysis` 跳过（由 HAE 上报）
+- 睡眠 `HKCategoryTypeIdentifierSleepAnalysis` 按夜晚聚合为 `sleep_sessions`（actual asleep < 90 分钟忽略）
+- 累计型指标的 source 记为 `xml:watch` / `xml:other`（按 sourceName 是否含 Watch 判断）
 - 返回 `{"samples":N,"workouts":M,"skipped":K,"daysEvaluated":D,"perMetric":{...}}`
 
 ## 3. 概览与指标
@@ -96,7 +97,9 @@ Health Auto Export 格式（节选）：
 
 自定义指标：`POST /api/goals` 与 `POST /api/measurements` 的 `metric` 可直接传任意中文/英文名称（如 `腹肌个数`），也会把内置指标的**中文名**自动映射到规范名（`腰围`→`waist_cm`、`体重`→`weight_kg`）；名称最长 64 字符。
 
-指标命名（规范名）：`heart_rate` `resting_heart_rate` `hrv_sdnn` `heart_rate_recovery` `walking_heart_rate` `oxygen_saturation` `respiratory_rate` `breathing_disturbances` `vo2_max` `step_count` `active_energy` `basal_energy` `exercise_minutes` `distance_km` `flights_climbed` `weight_kg` `body_fat_pct` `lean_mass_kg` `waist_cm` `skeletal_muscle_kg` `wrist_temp_c` `atrial_fibrillation_burden` `audio_exposure` `headphone_audio` `systolic` `diastolic` `blood_glucose`，睡眠伪指标：`sleep_asleep_min` `sleep_deep_min` `sleep_rem_min` `sleep_efficiency`。
+累计型指标（`step_count` `active_energy` `basal_energy` `exercise_minutes` `distance_km` `cycling_distance_km` `flights_climbed` `stand_minutes` `stand_hours` `mindful_minutes`）的日值按 **(日期, 来源) 求和后取来源间最大值**（避免 iPhone/Apple Watch 重复计数，也避免 XML 与 HAE 日汇总重复）；其余指标取日平均。
+
+指标命名（规范名）：`heart_rate` `resting_heart_rate` `hrv_sdnn` `heart_rate_recovery` `walking_heart_rate` `oxygen_saturation` `respiratory_rate` `breathing_disturbances` `vo2_max` `step_count` `active_energy` `basal_energy` `exercise_minutes` `distance_km` `flights_climbed` `weight_kg` `body_fat_pct` `lean_mass_kg` `waist_cm` `skeletal_muscle_kg` `wrist_temp_c` `atrial_fibrillation_burden` `audio_exposure` `headphone_audio` `systolic` `diastolic` `blood_glucose` `stand_minutes` `stand_hours` `cycling_distance_km` `physical_effort` `walking_speed` `walking_step_length` `walking_asymmetry_pct` `walking_double_support_pct` `stair_speed_up` `stair_speed_down`，睡眠伪指标：`sleep_asleep_min` `sleep_deep_min` `sleep_rem_min` `sleep_efficiency`。
 
 HAE 名称映射：`heart_rate_variability→hrv_sdnn`、`blood_oxygen_saturation→oxygen_saturation`、`weight_body_mass→weight_kg`、`body_fat_percentage→body_fat_pct`、`active_energy→active_energy`、`basal_energy_burned→basal_energy`、`apple_exercise_time→exercise_minutes`、`walking_running_distance→distance_km`、`apple_sleeping_wrist_temperature→wrist_temp_c` 等（见 `MetricCatalog`）。
 
@@ -153,7 +156,9 @@ HAE 名称映射：`heart_rate_variability→hrv_sdnn`、`blood_oxygen_saturatio
 | GET | `/api/ingest/logs?limit=30` | 上报日志 |
 | POST | `/api/admin/seed-test-data?days=90` | 生成演示数据（`test=true`，并生成当天日报 + 近 7 天周报） |
 | DELETE | `/api/admin/test-data` | 清除所有 `test=true` 的样本/睡眠/运动/ECG/发现/报告 |
-| POST | `/api/admin/import-xml`（multipart `file`，需登录） | 网页上传 `export.xml`（同 2.3） |
+| POST | `/api/admin/import-xml`（multipart `file`，需登录） | 网页上传 `export.xml`（同 2.3，限 500MB，**大文件请用下面这个**） |
+| POST | `/api/admin/import-xml-path` | `{"path":"/opt/appwatchdoctor/import/export.xml.gz","replace":true}`，服务器本地路径（仅允许 import 目录内，支持 `.gz` 在线解压），`replace` 先删掉上次 xml 导入的数据；返回 `{samples,workouts,sleep,skipped,records,daysEvaluated,seconds,perMetric}` |
+| DELETE | `/api/admin/metrics/{metric}` | 删除某指标的全部样本（清理错误命名的自定义指标），返回 `{ok,deleted}` |
 | POST | `/api/ask` | `{"question":"..."}` → `{answer, model, tokens}`；未配置大模型时 `400` |
 
 ## 9. 规则 ID 一览

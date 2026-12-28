@@ -16,7 +16,7 @@
 
 | 模块 | 说明 |
 |---|---|
-| 数据汇入 | `POST /api/v1/ingest` 接收 Health Auto Export 的 REST API 推送（也兼容简化 JSON / 快捷指令）；`POST /api/v1/ingest/xml` 导入「健康」App 导出的 `export.xml` 历史数据 |
+| 数据汇入 | `POST /api/v1/ingest` 接收 Health Auto Export 的 REST API 推送（也兼容简化 JSON / 快捷指令）；`POST /api/v1/ingest/xml` / 服务端 `/api/admin/import-xml-path` 导入「健康」App 导出的 `export.xml` 历史数据（含睡眠分期；累计型指标按来源去重求和） |
 | 个人基线 | 每项指标算 28 天滚动中位数 + MAD，衡量「和自己的身体比」偏离了多少 |
 | 规则引擎 | 静息心率升高/过高、HRV 骤降、夜间血氧过低/趋势下降、呼吸频率升高、睡眠不足、房颤 ECG、房颤负荷、训练负荷骤增（ACWR）、VO₂max 下降、体重突变、数据缺失提示 |
 | 大模型解读 | 只吃压缩后的「数据包」（几百 token），输出结构化 JSON → 渲染成 Markdown 报告；不发送原始样本流；模型/Key/温度/附加提示词都在网页配置 |
@@ -79,7 +79,8 @@ app-watch-doctor/
 ├── deploy/                       ← systemd unit、Nginx 站点配置
 └── scripts/
     ├── deploy.sh                 ← 本机一键上传并部署
-    └── remote-install.sh         ← 服务器端安装/升级脚本（幂等）
+    ├── remote-install.sh         ← 服务器端安装/升级脚本（幂等）
+    └── upload-export.sh          ← 1GB+ 的 export.xml 分块压缩上传（断点续传 + sha256 校验）
 ```
 
 ## 本地/服务器部署一图流

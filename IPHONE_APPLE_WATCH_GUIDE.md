@@ -111,20 +111,54 @@ App 底部 **Automations → 右上角 +**：
 
 ---
 
-## 4. 路线 C：导入历史数据（`export.xml`，给基线做冷启动）
+## 4. 路线 C：导入历史数据（`export.xml` / `导出.xml`）
 
-刚接入时只有最近几天的数据，规则引擎里的「28 天基线」需要历史。做法：
+真实导出文件约 **1.2 GB（270 万条记录、2021-10 至今）**，**不要用网页上传**：Nginx 限制 500MB，浏览器传 1GB+ 也容易超时。正确做法是分块传到服务器，再在服务器后台导入。
 
-1. iPhone「健康」App → 右上角头像 → 拉到最下面 **「导出所有健康数据」** → 生成 `导出.zip`（可能几百 MB）。
-2. 解压得到 `export.xml`，用电脑打开：
-   **http://139.9.131.21/watchdoctor/** → 配置 → 数据接入 → **导入历史数据（export.xml）** → 选择文件 → 上传并导入（大文件要等 1–3 分钟）。
-3. 返回内容形如 `{"samples": 182345, "workouts": 412, "skipped": 88991, "perMetric": {...}}`，即成功。
-4. 说明：
-   - 只导入**数量型**指标（心率、HRV、静息心率、血氧、呼吸频率、步数、距离、活动能量、VO₂max、体重、体脂率等）和运动记录；
-   - **睡眠不导入**（睡眠由路线 A 负责）；重复导入不会重复计数；
-   - 导入是幂等的，但源数据标记为 `xml`，数据量大时首次导入会慢一些。
+### 4.1 在 Mac 上后台分块上传（可断点续传、带校验）
 
----
+```bash
+# 仓库根目录；建议 nohup 后台跑，慢网也行（自动 gzip，1.2GB → 约 42MB，再切成 24MB 分块）
+nohup ./scripts/upload-export.sh "/Users/weimeng/Downloads/apple_health_export/导出.xml" > /tmp/awd-upload.log 2>&1 &
+tail -f /tmp/awd-upload.log     # 看进度；断了就重跑同一条命令，已传好的块会自动跳过
+```
+
+脚本会：gzip → 分块 → 逐块 scp（失败重试 8 次，每块记录 sha256，重跑自动跳过已成功的块）→ 服务器上按大小 + sha256 校验合并 → 解压成 `/opt/appwatchdoctor/import/export.xml.gz`（保留压缩包，导入时在线解压）。
+
+### 4.2 服务器后台导入
+
+在服务器上（或本机 ssh）以后台方式调用管理接口，**导入 `export.xml.gz` 是流式读取，约 45 秒完成 267 万条样本**：
+
+```bash
+ssh root@139.9.131.21
+TOKEN=<登录网页后 localStorage 里的 token，或 curl 调 /api/auth/login 取>
+nohup bash -c 'curl -s --max-time 7200 -X POST \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d "{\"path\":\"/opt/appwatchdoctor/import/export.xml.gz\",\"replace\":true}" \
+  http://127.0.0.1:18080/api/admin/import-xml-path' > /opt/appwatchdoctor/logs/import-result.json 2>&1 &
+tail -f /opt/appwatchdoctor/logs/app.log | grep "xml import"
+```
+
+- `replace:true`：先清掉上一次 XML 导入的数据再导（**不影响** HAE 实时推送的数据），可反复重跑
+- 进度日志：`grep "xml import" /opt/appwatchdoctor/logs/app.log`（每 20 万条记录一行，结束时给出样本/睡眠/运动/耗时）
+- 返回示例：`{"samples":2671988,"workouts":226,"sleep":65,"skipped":24370,"records":2699941,"daysEvaluated":121,"seconds":45}`
+
+### 4.3 导入内容与口径
+
+| 内容 | 处理方式 |
+|---|---|
+| 数量型指标（心率 55.6 万、步数 30 万、活动能量 61.7 万、HRV、血氧、呼吸频率、静息心率、VO₂max、距离、爬楼、锻炼分钟、站立、步行速度/步幅/不对称性、楼梯速度、体力活动强度…） | 全部导入，`source=xml`；血氧/体脂 0.97 这类比例自动 ×100，lb/mi/m 自动换算 |
+| **累计型指标**（步数、活动能量、基础能量、距离、骑行距离、锻炼分钟、爬楼、站立、正念） | 按 `(日期, 来源)` 分别求和，再取各来源最大值 —— 避免 iPhone 与 Apple Watch 重复计数，也避免与 HAE 的每日汇总重复；`Apple Watch` 来源标 `xml:watch`，其他标 `xml:other` |
+| **睡眠分期**（watchOS 9+ 的 Core/Deep/REM/Awake） | 按夜晚聚合为 `sleep_sessions`（source=xml）；**实际睡眠 < 90 分钟的夜晚/小睡会被忽略**（避免 "In Bed only" 或零星片段污染基线）。当前导出里 65 个有效夜晚（2026 年 9–12 月为主） |
+| 运动 Workout（226 条） | 名称/起止/时长/距离/能量导入 |
+| 心电波形 CSV（`electrocardiograms/*.csv`）、`export_cda.xml`、其他类别记录 | **不导入**（单导联 ECG 波形不入库；ECG 分类走 HAE 的 ECG 自动化） |
+| 重复导入 | 幂等：`(metric, 时间, source)` 唯一键覆盖写；`replace:true` 可整批替换 |
+
+### 4.4 导完之后
+
+- 规则引擎会自动对**最近 120 天**重算（其余历史只作为基线数据），所以历史走势图/基线立刻可用
+- 演示数据（test=true）已被清除；如需再看演示效果，可在配置页重新生成并随时清除（但会与真实数据混合，看完记得清）
+- 演示期创建的 2 个目标（体重 69 / 体脂 16.5）还在，真实数据里几乎没有体重/体脂记录，所以显示「数据不足」→ 在「目标」页删掉或改成你的真实目标即可
 
 ## 5. 日常使用：你会收到什么
 

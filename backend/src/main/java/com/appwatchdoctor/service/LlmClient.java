@@ -65,30 +65,44 @@ public class LlmClient {
             msgs.addObject().put("role", "system").put("content", systemPrompt);
             msgs.addObject().put("role", "user").put("content", userPrompt);
 
-            HttpRequest req = HttpRequest.newBuilder(URI.create(url))
-                    .timeout(Duration.ofSeconds(90))
-                    .header("Content-Type", "application/json")
-                    .header("Authorization", "Bearer " + s.llm.apiKey.trim())
-                    .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(body), StandardCharsets.UTF_8))
-                    .build();
-            HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
-            long latency = System.currentTimeMillis() - t0;
-
-            if (res.statusCode() / 100 != 2) {
-                String msg = "HTTP " + res.statusCode() + ": " + truncate(res.body(), 300);
-                db.insertUsage(userId, purpose, s.llm.model, 0, 0, latency, false, msg);
-                log.warn("LLM call failed ({}): {}", purpose, msg);
-                return new LlmResult(false, null, s.llm.model, 0, 0, msg, false);
+            // Reasoning models on free routers sometimes burn the whole max_tokens budget on reasoning and
+            // return an empty content. Retry once with a doubled token budget before giving up.
+            JsonNode root = null;
+            String content = null;
+            int pt = 0, ct = 0;
+            String modelName = s.llm.model;
+            for (int attempt = 0; attempt < 2; attempt++) {
+                int mt = attempt == 0 ? s.llm.maxTokens : Math.min(8000, Math.max(s.llm.maxTokens * 2, s.llm.maxTokens + 1500));
+                body.put("max_tokens", mt);
+                HttpRequest req = HttpRequest.newBuilder(URI.create(url))
+                        .timeout(Duration.ofSeconds(120))
+                        .header("Content-Type", "application/json")
+                        .header("Authorization", "Bearer " + s.llm.apiKey.trim())
+                        .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(body), StandardCharsets.UTF_8))
+                        .build();
+                long attStart = System.currentTimeMillis();
+                HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
+                long latency = System.currentTimeMillis() - attStart;
+                if (res.statusCode() / 100 != 2) {
+                    String msg = "HTTP " + res.statusCode() + ": " + truncate(res.body(), 300);
+                    db.insertUsage(userId, purpose, s.llm.model, 0, 0, latency, false, msg);
+                    log.warn("LLM call failed ({}): {}", purpose, msg);
+                    return new LlmResult(false, null, s.llm.model, 0, 0, msg, false);
+                }
+                root = mapper.readTree(res.body());
+                content = root.path("choices").path(0).path("message").path("content").asText(null);
+                pt += root.path("usage").path("prompt_tokens").asInt(0);
+                ct += root.path("usage").path("completion_tokens").asInt(0);
+                modelName = root.path("model").asText(s.llm.model);
+                db.insertUsage(userId, purpose, modelName, root.path("usage").path("prompt_tokens").asInt(0), root.path("usage").path("completion_tokens").asInt(0), latency, true, null);
+                if (content != null && !content.isBlank()) break;
+                log.warn("LLM ({}) attempt {} returned empty content (completion_tokens={}), retrying with larger budget", purpose, attempt + 1, ct);
+                content = null;
             }
-            JsonNode root = mapper.readTree(res.body());
-            String content = root.path("choices").path(0).path("message").path("content").asText(null);
-            int pt = root.path("usage").path("prompt_tokens").asInt(0);
-            int ct = root.path("usage").path("completion_tokens").asInt(0);
-            db.insertUsage(userId, purpose, root.path("model").asText(s.llm.model), pt, ct, latency, true, null);
-            if (content == null) {
-                return new LlmResult(false, null, s.llm.model, pt, ct, "empty response", false);
+            if (content == null || content.isBlank()) {
+                return new LlmResult(false, null, modelName, pt, ct, "empty response", false);
             }
-            return new LlmResult(true, content, root.path("model").asText(s.llm.model), pt, ct, null, false);
+            return new LlmResult(true, content, modelName, pt, ct, null, false);
         } catch (Exception e) {
             long latency = System.currentTimeMillis() - t0;
             String msg = e.getClass().getSimpleName() + ": " + truncate(String.valueOf(e.getMessage()), 300);
