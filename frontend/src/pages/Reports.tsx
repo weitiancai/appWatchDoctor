@@ -14,6 +14,7 @@ export default function Reports() {
   const [list, setList] = useState<any[]>([])
   const [cur, setCur] = useState<any>(null)
   const [err, setErr] = useState('')
+  const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState('')
   const [pushWhenGenerate, setPushWhenGenerate] = useState(false)
   const [loadId, setLoadId] = useState<number | null>(null)
@@ -71,6 +72,7 @@ export default function Reports() {
       </header>
 
       {err && <div className="alert error">{err}</div>}
+      {msg && <div className="alert ok">{msg}</div>}
 
       <div className="tabs">
         {KINDS.map((k) => (
@@ -99,6 +101,17 @@ export default function Reports() {
               <div className="rd-meta">
                 <span className={`chip ${severityClass(cur.status)}`}>{SEVERITY_LABEL[cur.status] || cur.status}</span>
                 <span className="muted small">{cur.generated_by === 'llm' ? `模型：${cur.model}` : '规则模板（未消耗 token）'} · {cur.tokens_in + cur.tokens_out > 0 ? `${cur.tokens_in + cur.tokens_out} tokens` : '无 token 消耗'}</span>
+                <span className="row gap" style={{ marginLeft: 'auto' }}>
+                  {cur.pushed && <span className="muted small">已推送过</span>}
+                  <button className="btn ghost small" disabled={busy === 'push'} onClick={async () => {
+                    setBusy('push'); setErr(''); setMsg('')
+                    try {
+                      const r = await api(`/reports/${cur.id}/push`, { method: 'POST' })
+                      setMsg(r.message || '已推送')
+                      setCur({ ...cur, pushed: true })
+                    } catch (e: any) { setErr(e.message) } finally { setBusy('') }
+                  }}>{busy === 'push' ? '推送中…' : '推送到 iPhone'}</button>
+                </span>
               </div>
               <div className="markdown" dangerouslySetInnerHTML={{ __html: html }} />
             </div>

@@ -109,6 +109,7 @@ HAE 名称映射：`heart_rate_variability→hrv_sdnn`、`blood_oxygen_saturatio
 |---|---|---|
 | GET | `/api/reports?kind=daily\|weekly\|monthly&limit=30` | 报告列表（不含正文） |
 | GET | `/api/reports/{id}` | 报告详情：`content_md`（Markdown）、`structured_json`、`model`、`generated_by`（`llm` / `rule-template`）、`tokens_in/out`、`pushed` |
+| POST | `/api/reports/{id}/push` | 立即把已有报告推送到 iPhone（Bark），不受「已推送」去重限制；未配置 Bark 返回 400 |
 | POST | `/api/reports/generate` | 请求 `{"kind":"daily\|weekly\|monthly","date":"YYYY-MM-DD","push":false}`；日报 `date` 默认今天，周报为 date 往前 6 天，月报为 date 往前 29 天；`push:true` 生成后立即推送 |
 
 生成逻辑：摘要包（`SummaryBuilder`）→ 配置了大模型则调用 → 解析 JSON → 渲染 Markdown；未配置/调用失败 → 规则模板报告（`generated_by=rule-template`，不消耗 token）。

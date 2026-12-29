@@ -280,6 +280,29 @@ public class ApiController {
 
     public record GenerateReportRequest(String kind, String date, Boolean push) {}
 
+    @PostMapping("/reports/{id}/push")
+    public ResponseEntity<?> pushReport(@AuthenticationPrincipal Long userId, @PathVariable long id) {
+        Map<String, Object> r = db.reportById(userId, id).map(Json::row).orElse(null);
+        if (r == null) return ResponseEntity.status(404).body(Map.of("error", "not found"));
+        String title = String.valueOf(r.getOrDefault("title", "健康报告"));
+        String status = String.valueOf(r.getOrDefault("status", "watch"));
+        String headline = r.get("headline") == null ? "" : String.valueOf(r.get("headline"));
+        StringBuilder body = new StringBuilder(ReportService.statusEmoji(status)).append(" ").append(headline);
+        try {
+            com.fasterxml.jackson.databind.JsonNode n = mapper.readTree(String.valueOf(r.get("structured_json")));
+            com.fasterxml.jackson.databind.JsonNode sug = n.get("suggestions");
+            if (sug != null && sug.isArray()) {
+                if (sug.size() > 0) body.append("\n今日建议：").append(sug.get(0).asText());
+                if (sug.size() > 1) body.append("\n").append(sug.get(1).asText());
+            }
+        } catch (Exception ignore) {
+        }
+        body.append("\n点击查看完整解读 →");
+        boolean ok = pushService.pushForce(userId, String.valueOf(r.getOrDefault("kind", "daily")), title, body.toString(), null);
+        if (!ok) return ResponseEntity.status(400).body(Map.of("error", "推送失败：Bark 未配置/未开启，或发送失败（详见 概览 → 最近推送）"));
+        return ResponseEntity.ok(Map.of("ok", true, "message", "已推送到 iPhone（Bark）"));
+    }
+
     @PostMapping("/reports/generate")
     public ResponseEntity<?> generateReport(@AuthenticationPrincipal Long userId, @RequestBody GenerateReportRequest req) {
         String kind = req.kind() == null ? "daily" : req.kind();

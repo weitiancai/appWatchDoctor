@@ -56,6 +56,22 @@ public class PushService {
         }
     }
 
+    /** Always sends (unique dedupe key) — used by the manual "推送" button on a report. */
+    public boolean pushForce(long userId, String kind, String title, String body, String clickUrl) {
+        Settings s = db.loadSettings(userId);
+        if (!isConfigured(s)) return false;
+        String key = kind + ":" + System.currentTimeMillis();
+        db.insertAlert(userId, kind, key, truncate(title, 250), truncate(body, 1900), "pending", null);
+        try {
+            String err = sendBark(s, title, truncate(body, 600), clickUrl);
+            db.updateAlertStatus(userId, key, err == null ? "sent" : "failed", err);
+            return err == null;
+        } catch (Exception e) {
+            db.updateAlertStatus(userId, key, "failed", truncate(String.valueOf(e.getMessage()), 480));
+            return false;
+        }
+    }
+
     public void pushAnomaly(long userId, LocalDate day, RuleEngine.Finding f) {
         String title = ("red".equals(f.severity()) ? "🔴 " : "🟠 ") + f.title();
         Long ts = System.currentTimeMillis();

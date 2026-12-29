@@ -191,6 +191,11 @@ public class ReportService {
     }
 
     private Map<String, Object> normalizeFromText(String content) {
+        if (content != null && content.contains("\"headline\"")) {
+            // model produced (slightly) malformed / truncated JSON: salvage the fields we can read
+            Map<String, Object> salvaged = salvageJson(content);
+            if (salvaged != null && salvaged.get("overview") != null) return salvaged;
+        }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("status", "watch");
         out.put("headline", "AI 解读");
@@ -200,6 +205,65 @@ public class ReportService {
         out.put("questions", List.of());
         out.put("urgent_advice", "");
         out.put("disclaimer", "");
+        return out;
+    }
+
+    private static final java.util.regex.Pattern STR = java.util.regex.Pattern.compile("\"((?:[^\"\\\\]|\\\\.)*)\"");
+
+    private static String jfield(String c, String key) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"" + key + "\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").matcher(c);
+        return m.find() ? unescape(m.group(1)) : null;
+    }
+
+    private static List<String> jarray(String c, String key) {
+        List<String> out = new ArrayList<>();
+        int i = c.indexOf("\"" + key + "\"");
+        if (i < 0) return out;
+        int a = c.indexOf('[', i);
+        if (a < 0) return out;
+        String rest = c.substring(a);
+        int end = rest.indexOf(']');
+        String body = end > 0 ? rest.substring(0, end) : rest; // tolerate truncation
+        // only keep the first array chunk (stop before next field key)
+        int nextKey = body.indexOf("\n  \"");
+        if (nextKey > 0) body = body.substring(0, nextKey);
+        java.util.regex.Matcher m = STR.matcher(body);
+        while (m.find()) out.add(unescape(m.group(1)));
+        return out;
+    }
+
+    private static String unescape(String x) {
+        if (x == null) return null;
+        return x.replace("\\n", "\n").replace("\\t", "\t").replace("\\\"", "\"").replace("\\\\", "\\");
+    }
+
+    private Map<String, Object> salvageJson(String c) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("status", safeStatus(jfield(c, "status")));
+        out.put("headline", jfield(c, "headline"));
+        out.put("overview", jfield(c, "overview"));
+        List<Map<String, Object>> findings = new ArrayList<>();
+        java.util.regex.Matcher tm = java.util.regex.Pattern.compile("\"title\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").matcher(c);
+        List<int[]> spans = new ArrayList<>();
+        List<String> titles = new ArrayList<>();
+        while (tm.find()) { titles.add(unescape(tm.group(1))); spans.add(new int[]{tm.start(), tm.end()}); }
+        for (int i = 0; i < titles.size(); i++) {
+            int from = spans.get(i)[1];
+            int to = i + 1 < titles.size() ? spans.get(i + 1)[0] : c.length();
+            String chunk = c.substring(from, Math.max(from, Math.min(to, from + 1200)));
+            Map<String, Object> f = new LinkedHashMap<>();
+            f.put("title", titles.get(i));
+            String sev = jfield(chunk, "severity");
+            f.put("severity", safeStatus(sev));
+            String ex = jfield(chunk, "explanation");
+            f.put("explanation", ex == null ? "" : ex);
+            findings.add(f);
+        }
+        out.put("findings", findings);
+        out.put("suggestions", jarray(c, "suggestions"));
+        out.put("questions", jarray(c, "questions"));
+        out.put("urgent_advice", jfield(c, "urgent_advice"));
+        out.put("disclaimer", jfield(c, "disclaimer"));
         return out;
     }
 
