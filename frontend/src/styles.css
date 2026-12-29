@@ -317,7 +317,9 @@ p { margin: 0; }
 .ask-box textarea { flex: 1; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; resize: vertical; outline: none; }
 .ask-box textarea:focus { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(11, 122, 117, 0.1); }
 .ask-item { padding: 16px 18px; }
-.ask-q { font-weight: 700; font-size: 13.5px; color: var(--teal); margin-bottom: 6px; }
+.ask-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+.ask-q { font-weight: 700; font-size: 13.5px; color: var(--teal); margin-bottom: 0; }
+.ask-meta { display: flex; align-items: center; white-space: nowrap; }
 .chip-btn { border: 1px solid var(--line); background: #fafbfc; border-radius: 999px; padding: 5px 12px; font-size: 12.5px; color: var(--text-2); cursor: pointer; }
 .chip-btn:hover:not(:disabled) { border-color: var(--teal); color: var(--teal); }
 .chip-btn:disabled { opacity: 0.6; }

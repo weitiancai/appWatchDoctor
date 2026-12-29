@@ -387,6 +387,26 @@ public class Db {
         return jdbc.queryForList("SELECT * FROM ingest_log WHERE user_id=? ORDER BY id DESC LIMIT ?", userId, limit);
     }
 
+    // ---------------- ask (问医生) history ----------------
+
+    public void insertAsk(long userId, String question, String answer, String model, int tokens) {
+        jdbc.update("INSERT INTO ask_history (user_id, question, answer, model, tokens) VALUES (?,?,?,?,?)",
+                userId, question, answer, model, tokens);
+    }
+
+    public List<Map<String, Object>> askHistory(long userId, int limit) {
+        return jdbc.queryForList("SELECT * FROM ask_history WHERE user_id=? ORDER BY id DESC LIMIT ?", userId, limit);
+    }
+
+    public List<Map<String, Object>> askHistoryBetween(long userId, LocalDate from, LocalDate to) {
+        return jdbc.queryForList("SELECT * FROM ask_history WHERE user_id=? AND created_at >= ? AND created_at < ? ORDER BY id ASC",
+                userId, Timestamp.valueOf(from.atStartOfDay()), Timestamp.valueOf(to.plusDays(1).atStartOfDay()));
+    }
+
+    public void deleteAsk(long userId, long id) {
+        jdbc.update("DELETE FROM ask_history WHERE user_id=? AND id=?", userId, id);
+    }
+
     // ---------------- waist plan task completions ----------------
 
     public void setTaskDone(long userId, LocalDate day, String taskKey, boolean done) {

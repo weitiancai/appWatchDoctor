@@ -109,10 +109,14 @@ HAE 名称映射：`heart_rate_variability→hrv_sdnn`、`blood_oxygen_saturatio
 |---|---|---|
 | GET | `/api/reports?kind=daily\|weekly\|monthly&limit=30` | 报告列表（不含正文） |
 | GET | `/api/reports/{id}` | 报告详情：`content_md`（Markdown）、`structured_json`、`model`、`generated_by`（`llm` / `rule-template`）、`tokens_in/out`、`pushed` |
-| POST | `/api/reports/{id}/push` | 立即把已有报告推送到 iPhone（Bark），不受「已推送」去重限制；未配置 Bark 返回 400 |
+| POST | `/api/reports/{id}/push` | 立即把已有报告推送到 iPhone（Bark），不受「已推送」去重限制；未配置 Bark 返回 400。推送正文 = 标题 + 结论 + 2 条建议 + 首条「问医生回顾」 |
 | POST | `/api/reports/generate` | 请求 `{"kind":"daily\|weekly\|monthly","date":"YYYY-MM-DD","push":false}`；日报 `date` 默认今天，周报为 date 往前 6 天，月报为 date 往前 29 天；`push:true` 生成后立即推送 |
 
-生成逻辑：摘要包（`SummaryBuilder`）→ 配置了大模型则调用 → 解析 JSON → 渲染 Markdown；未配置/调用失败 → 规则模板报告（`generated_by=rule-template`，不消耗 token）。
+生成逻辑：摘要包（`SummaryBuilder`）→ 配置了大模型则调用 → 解析 JSON → 渲染 Markdown；JSON 解析失败/空回复会自动放大 `max_tokens` 重试一次（推理型免费模型常把预算花在 reasoning 上），仍失败则用规则模板/字段补救解析（`generated_by=rule-template` 不消耗 token）。
+
+摘要包里的两块动态内容：
+- `waist_plan`：瘦腰计划当前状态（`plan_day`、`week`、`workout_today`、`today_tasks_done/total/pct`、`last7_days_checked`、`last7_tasks_checked`、`waist{current_cm,target_cm,target_date,verdict,trend_cm_per_week,latest_measured_cm}`）→ 日报/周报会提到今日打卡完成率与腰围目标进度；
+- `asked_questions`：本周期内「问医生」里的提问与回答（`[{date,question,answer}]`，最多 15 条，答案截断 600 字）→ 大模型输出到 `qa_knowledge:[{question,takeaway}]`，周报里渲染为「## 本周问医生知识回顾」，推送正文也会带首条要点。
 
 ## 5. 目标
 
@@ -160,7 +164,9 @@ HAE 名称映射：`heart_rate_variability→hrv_sdnn`、`blood_oxygen_saturatio
 | POST | `/api/admin/import-xml`（multipart `file`，需登录） | 网页上传 `export.xml`（同 2.3，限 500MB，**大文件请用下面这个**） |
 | POST | `/api/admin/import-xml-path` | `{"path":"/opt/appwatchdoctor/import/export.xml.gz","replace":true}`，服务器本地路径（仅允许 import 目录内，支持 `.gz` 在线解压），`replace` 先删掉上次 xml 导入的数据；返回 `{samples,workouts,sleep,skipped,records,daysEvaluated,seconds,perMetric}` |
 | DELETE | `/api/admin/metrics/{metric}` | 删除某指标的全部样本（清理错误命名的自定义指标），返回 `{ok,deleted}` |
-| POST | `/api/ask` | `{"question":"..."}` → `{answer, model, tokens}`；未配置大模型时 `400` |
+| POST | `/api/ask` | `{"question":"..."}` → `{answer, model, tokens}`；未配置大模型时 `400`。**每次成功问答都会写入 `ask_history` 表**（问题、回答、模型、tokens、时间） |
+| GET | `/api/ask/history?limit=50` | 问医生历史记录（新→旧） |
+| DELETE | `/api/ask/history/{id}` | 删除一条问答（删除后不会进入周报的「问医生知识回顾」） |
 
 ## 8.1 瘦腰计划（公开令牌，无需登录）
 

@@ -26,10 +26,12 @@ public class SummaryBuilder {
 
     private final Db db;
     private final GoalService goalService;
+    private final WaistPlanService waistPlanService;
 
-    public SummaryBuilder(Db db, GoalService goalService) {
+    public SummaryBuilder(Db db, GoalService goalService, WaistPlanService waistPlanService) {
         this.db = db;
         this.goalService = goalService;
+        this.waistPlanService = waistPlanService;
     }
 
     public Map<String, Object> build(long userId, String kind, LocalDate periodStart, LocalDate periodEnd) {
@@ -193,6 +195,65 @@ public class SummaryBuilder {
         dq.put("nights_with_sleep", sleepNights);
         dq.put("note", hrDays == 0 ? "该周期没有心率数据，可能未佩戴手表或尚未同步" : (hrDays < days ? "部分日期数据缺失，解读时请注意" : "数据完整"));
         out.put("data_quality", dq);
+
+        // ---- waist plan: today's check-in state + waist goal (state as of now)
+        try {
+            Map<String, Object> p = waistPlanService.buildPlan(userId, LocalDate.now());
+            Map<String, Object> wp = new LinkedHashMap<>();
+            wp.put("state_as_of", LocalDate.now().toString());
+            wp.put("plan_day", p.get("dayIndex") + "/" + WaistPlanService.TOTAL_DAYS);
+            wp.put("week", p.get("weekIndex"));
+            wp.put("workout_today", p.get("workoutTitle"));
+            Object prObj = p.get("progress");
+            if (prObj instanceof Map<?, ?> pr) {
+                wp.put("today_tasks_done", pr.get("done"));
+                wp.put("today_tasks_total", pr.get("total"));
+                wp.put("today_completion_pct", pr.get("pct"));
+            }
+            Object stObj = p.get("stats");
+            if (stObj instanceof Map<?, ?> st) {
+                wp.put("last7_days_checked", st.get("daysCheckedLast7"));
+                wp.put("last7_tasks_checked", st.get("tasksCheckedLast7"));
+            }
+            Object wObj = p.get("waist");
+            if (wObj instanceof Map<?, ?> waist) {
+                Map<String, Object> w = new LinkedHashMap<>();
+                Object gObj = waist.get("goal");
+                if (gObj instanceof Map<?, ?> g) {
+                    w.put("target_cm", g.get("targetValue"));
+                    w.put("current_cm", g.get("currentValue"));
+                    w.put("target_date", g.get("targetDate"));
+                    w.put("verdict", g.get("verdictLabel"));
+                    w.put("trend_cm_per_week", g.get("trendPerWeek"));
+                }
+                if (waist.get("latestValue") != null) w.put("latest_measured_cm", waist.get("latestValue"));
+                if (waist.get("latestAt") != null) w.put("latest_measured_at", String.valueOf(waist.get("latestAt")).substring(0, 10));
+                if (!w.isEmpty()) wp.put("waist", w);
+            }
+            out.put("waist_plan", wp);
+        } catch (Exception ignore) {
+        }
+
+        // ---- questions asked via "问医生" within this period (weekly report summarises them as knowledge)
+        try {
+            List<Map<String, Object>> asks = db.askHistoryBetween(userId, periodStart, periodEnd);
+            if (!asks.isEmpty()) {
+                List<Map<String, Object>> list = new ArrayList<>();
+                int cnt = 0;
+                for (Map<String, Object> r : asks) {
+                    if (cnt++ >= 15) break;
+                    Map<String, Object> q = new LinkedHashMap<>();
+                    q.put("date", String.valueOf(col(r, "created_at")).substring(0, 10));
+                    q.put("question", String.valueOf(col(r, "question")));
+                    String ans = String.valueOf(col(r, "answer"));
+                    q.put("answer", ans.length() > 600 ? ans.substring(0, 600) + "…" : ans);
+                    list.add(q);
+                }
+                out.put("asked_questions", list);
+                out.put("asked_questions_count", asks.size());
+            }
+        } catch (Exception ignore) {
+        }
 
         return out;
     }

@@ -49,6 +49,9 @@ public class ReportService {
             5. 建议必须具体可执行（如“今晚 23:30 前上床”“明天安排 30 分钟快走”），避免空话。
             6. Apple Watch 的估算指标（HRV、血氧、呼吸频率、VO₂max）存在测量误差，结论中要体现不确定性。
             7. 只输出一个 JSON 对象，不要输出 markdown 代码块或任何多余文字。
+            8. 若数据包含 waist_plan（瘦腰计划）：在 overview 或 suggestions 里提及今天打卡完成情况（完成 x/y 项）与腰围目标进度（当前、目标、趋势）；若今日完成率低于 50%，给一条具体可执行的提醒（如「今晚先完成训练/23:00 前睡」）。不要编造没有的打卡数据。
+            9. 若数据包含 asked_questions（用户本周在「问医生」里问过的问题与回答）：把它们作为本周报告的重点板块，逐条输出到 qa_knowledge 数组，每条给出问题原意（可精简）+ 结合用户本人数据的知识要点/行动提醒（1-2 句，不复述整段答案）。没有提问则 qa_knowledge 返回空数组 []。
+            10. 若报告中数据有限（例如只覆盖 1 天或缺心率），在 overview 或 disclaimer 里明确说明。
 
             JSON 字段：
             {
@@ -56,12 +59,13 @@ public class ReportService {
               "headline": "一句话结论，不超过 30 字",
               "overview": "2-4 句总体解读",
               "findings": [{"title": "发现标题", "severity": "good|watch|warn|urgent", "explanation": "2-3 句解释，引用具体数据"}],
+              "qa_knowledge": [{"question": "用户问过的问题（精简）", "takeaway": "1-2 句知识要点 + 结合本人数据的行动提醒"}],
               "suggestions": ["具体可执行的建议，2-4 条"],
               "questions": ["需要向用户确认的问题，0-3 条"],
               "urgent_advice": "仅当有需要立即就医的信号时填写，否则空字符串",
               "disclaimer": "简短免责声明"
             }
-            status 含义：good=平稳；watch=需要留意；warn=建议关注并调整；urgent=建议尽快就医评估。
+            status 含义：good=平稳；watch=需要留意；warn=建议关注并调整；urgent=建议尽快就医评估。周报（weekly）即使数据正常，也要认真填写 qa_knowledge 和 waist_plan 相关内容。
             """;
 
     // ------------------------------------------------------------------ public API
@@ -85,16 +89,27 @@ public class ReportService {
             String system = SYSTEM_PROMPT + (s.llm.systemPromptExtra == null || s.llm.systemPromptExtra.isBlank() ? "" : "\n用户补充要求：\n" + s.llm.systemPromptExtra);
             String user = "以下是本次「" + kindLabel(kind) + "」分析的数据包（JSON）：\n" + json
                     + "\n\n报告类型：" + kindLabel(kind) + "，周期：" + periodStart + " ~ " + periodEnd + "。请基于以上数据输出 JSON 报告。";
-            LlmClient.LlmResult r = llm.chat(userId, "report_" + kind, system, user, true);
-            if (r.ok()) {
-                tokensIn = r.promptTokens();
-                tokensOut = r.completionTokens();
-                JsonNode node = llm.extractJson(r.content());
-                structured = node != null ? normalize(node) : normalizeFromText(r.content());
-                generatedBy = "llm";
+            for (int attempt = 0; attempt < 2; attempt++) {
+                LlmClient.LlmResult r = llm.chat(userId, "report_" + kind, system, user, true,
+                        attempt == 0 ? null : Math.min(8000, Math.max(s.llm.maxTokens * 2, s.llm.maxTokens + 1500)));
+                if (!r.ok()) {
+                    log.info("LLM unavailable for {} report ({}), falling back to template", kind, r.error());
+                    break;
+                }
+                tokensIn += r.promptTokens();
+                tokensOut += r.completionTokens();
                 model = r.model() == null ? s.llm.model : r.model();
-            } else {
-                log.info("LLM unavailable for {} report ({}), falling back to template", kind, r.error());
+                generatedBy = "llm";
+                JsonNode node = llm.extractJson(r.content());
+                if (node != null) {
+                    structured = normalize(node);
+                    break;
+                }
+                // malformed / truncated JSON (e.g. reasoning model ran out of tokens): keep a salvaged
+                // version as fallback and retry once with a doubled token budget
+                structured = normalizeFromText(r.content());
+                log.warn("LLM {} report returned non-JSON output ({} chars), attempt {}/2", kind,
+                        r.content() == null ? 0 : r.content().length(), attempt + 1);
             }
         }
         if (structured == null) {
@@ -154,6 +169,15 @@ public class ReportService {
                     sb.append("\n今日建议：").append(sug.get(0).asText());
                     if (sug.size() > 1) sb.append("\n").append(sug.get(1).asText());
                 }
+                JsonNode qa = n.get("qa_knowledge");
+                if (qa != null && qa.isArray() && !qa.isEmpty()) {
+                    JsonNode first = qa.get(0);
+                    String tk = first.isObject() ? text(first, "takeaway") : first.asText();
+                    if (tk != null && !tk.isBlank()) {
+                        String cut = tk.length() > 90 ? tk.substring(0, 90) + "…" : tk;
+                        sb.append("\n问医生回顾（").append(qa.size()).append(" 条）：").append(cut);
+                    }
+                }
             }
         } catch (Exception ignore) {
         }
@@ -187,6 +211,32 @@ public class ReportService {
         out.put("questions", stringList(n.get("questions")));
         out.put("urgent_advice", text(n, "urgent_advice"));
         out.put("disclaimer", text(n, "disclaimer"));
+        out.put("qa_knowledge", qaList(n.get("qa_knowledge")));
+        return out;
+    }
+
+    private static List<Map<String, Object>> qaList(JsonNode arr) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        if (arr != null && arr.isArray()) {
+            for (JsonNode x : arr) {
+                if (x.isObject()) {
+                    String q = text(x, "question");
+                    String t = text(x, "takeaway");
+                    if (t == null) t = text(x, "answer");
+                    if (q != null || t != null) {
+                        Map<String, Object> m = new LinkedHashMap<>();
+                        m.put("question", q == null ? "" : q);
+                        m.put("takeaway", t == null ? "" : t);
+                        out.add(m);
+                    }
+                } else if (x.isTextual()) {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("question", "");
+                    m.put("takeaway", x.asText());
+                    out.add(m);
+                }
+            }
+        }
         return out;
     }
 
@@ -205,6 +255,7 @@ public class ReportService {
         out.put("questions", List.of());
         out.put("urgent_advice", "");
         out.put("disclaimer", "");
+        out.put("qa_knowledge", List.of());
         return out;
     }
 
@@ -264,6 +315,16 @@ public class ReportService {
         out.put("questions", jarray(c, "questions"));
         out.put("urgent_advice", jfield(c, "urgent_advice"));
         out.put("disclaimer", jfield(c, "disclaimer"));
+        List<Map<String, Object>> qa = new ArrayList<>();
+        java.util.regex.Matcher qm = java.util.regex.Pattern.compile(
+                "\"question\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"[^{}]*?\"takeaway\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").matcher(c);
+        while (qm.find()) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("question", unescape(qm.group(1)));
+            m.put("takeaway", unescape(qm.group(2)));
+            qa.add(m);
+        }
+        out.put("qa_knowledge", qa);
         return out;
     }
 
@@ -336,6 +397,19 @@ public class ReportService {
             overview.append(String.format("本期运动 %s 次，共 %s 分钟。", workouts.get("count"), workouts.get("total_minutes")));
         }
         if (overview.length() == 0) overview.append("本期数据较少，建议确认手表佩戴与同步状态。");
+        Map<String, Object> wp = (Map<String, Object>) summary.get("waist_plan");
+        if (wp != null && wp.get("today_tasks_total") != null) {
+            overview.append(String.format("瘦腰计划第 %s 周（累计 %s），今日打卡 %s/%s 项，近 7 天打卡 %s 天。",
+                    wp.get("week"), wp.get("plan_day"), wp.get("today_tasks_done"), wp.get("today_tasks_total"),
+                    wp.get("last7_days_checked") == null ? 0 : wp.get("last7_days_checked")));
+            Object wObj = wp.get("waist");
+            if (wObj instanceof Map<?, ?> w && w.get("current_cm") != null) {
+                overview.append(String.format("腰围 %.1f cm → 目标 %.1f cm（%s）。",
+                        ((Number) w.get("current_cm")).doubleValue(),
+                        w.get("target_cm") instanceof Number tn ? tn.doubleValue() : 0,
+                        w.get("verdict") == null ? "" : w.get("verdict")));
+            }
+        }
 
         List<Map<String, Object>> findings = new ArrayList<>();
         for (Map<String, Object> f : ruleFindings) {
@@ -369,11 +443,28 @@ public class ReportService {
 
         String dqNote = String.valueOf(((Map<String, Object>) summary.getOrDefault("data_quality", Map.of())).getOrDefault("note", ""));
 
+        // 问医生知识回顾（模板版：直接摘录本周问题 + 答案开头）
+        List<Map<String, Object>> qa = new ArrayList<>();
+        Object aqObj = summary.get("asked_questions");
+        if (aqObj instanceof List<?> aqList) {
+            for (Object o : aqList) {
+                if (o instanceof Map<?, ?> m) {
+                    Map<String, Object> item = new LinkedHashMap<>();
+                    item.put("question", m.get("question") == null ? "" : m.get("question"));
+                    String ans = m.get("answer") == null ? "" : String.valueOf(m.get("answer"));
+                    String plain = ans.replace("\n", " ").replaceAll("[#*`>]", "").trim();
+                    item.put("takeaway", plain.length() > 160 ? plain.substring(0, 160) + "…" : plain);
+                    qa.add(item);
+                }
+            }
+        }
+
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("status", status);
         out.put("headline", headline);
         out.put("overview", overview.toString());
         out.put("findings", findings);
+        out.put("qa_knowledge", qa);
         out.put("suggestions", suggestions);
         out.put("questions", questions);
         out.put("urgent_advice", urgent);
@@ -466,6 +557,21 @@ public class ReportService {
                     String ex = str(m.get("explanation"));
                     sb.append("：").append(ex == null ? "" : ex).append("\n");
                 } else {
+                    sb.append("- ").append(o).append("\n");
+                }
+            }
+            sb.append("\n");
+        }
+        Object qaObj = st.get("qa_knowledge");
+        if (qaObj instanceof List<?> qaList && !qaList.isEmpty()) {
+            sb.append("## 本周问医生知识回顾\n\n");
+            for (Object o : qaList) {
+                if (o instanceof Map<?, ?> m) {
+                    String q = m.get("question") == null ? "" : String.valueOf(m.get("question"));
+                    String t = m.get("takeaway") == null ? "" : String.valueOf(m.get("takeaway"));
+                    if (!q.isBlank()) sb.append("- **").append(q).append("**：").append(t).append("\n");
+                    else sb.append("- ").append(t).append("\n");
+                } else if (o != null) {
                     sb.append("- ").append(o).append("\n");
                 }
             }

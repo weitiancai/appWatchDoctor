@@ -298,6 +298,15 @@ public class ApiController {
                 if (sug.size() > 0) body.append("\n今日建议：").append(sug.get(0).asText());
                 if (sug.size() > 1) body.append("\n").append(sug.get(1).asText());
             }
+            com.fasterxml.jackson.databind.JsonNode qa = n.get("qa_knowledge");
+            if (qa != null && qa.isArray() && !qa.isEmpty()) {
+                com.fasterxml.jackson.databind.JsonNode first = qa.get(0);
+                String tk = first.isObject() ? (first.has("takeaway") ? first.get("takeaway").asText() : first.path("answer").asText()) : first.asText();
+                if (tk != null && !tk.isBlank()) {
+                    String cut = tk.length() > 90 ? tk.substring(0, 90) + "…" : tk;
+                    body.append("\n问医生回顾（").append(qa.size()).append(" 条）：").append(cut);
+                }
+            }
         } catch (Exception ignore) {
         }
         body.append("\n点击查看完整解读 →");
@@ -699,11 +708,25 @@ public class ApiController {
         if (!r.ok()) {
             return ResponseEntity.status(502).body(Map.of("error", "模型调用失败：" + (r.notConfigured() ? "未配置" : r.error())));
         }
+        // persist every Q&A so weekly reports can summarise the knowledge the user asked about
+        db.insertAsk(userId, req.question().trim(), r.content(), r.model(), r.promptTokens() + r.completionTokens());
+
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("answer", r.content());
         out.put("model", r.model());
         out.put("tokens", r.promptTokens() + r.completionTokens());
         return ResponseEntity.ok(out);
+    }
+
+    @GetMapping("/ask/history")
+    public List<Map<String, Object>> askHistory(@AuthenticationPrincipal Long userId, @RequestParam(defaultValue = "50") int limit) {
+        return Json.rows(db.askHistory(userId, Math.min(200, Math.max(1, limit))));
+    }
+
+    @DeleteMapping("/ask/history/{id}")
+    public Map<String, Object> deleteAsk(@AuthenticationPrincipal Long userId, @PathVariable long id) {
+        db.deleteAsk(userId, id);
+        return Map.of("ok", true);
     }
 
     // ============================================================ helpers

@@ -45,6 +45,11 @@ public class LlmClient {
     }
 
     public LlmResult chat(long userId, String purpose, String systemPrompt, String userPrompt, boolean jsonMode) {
+        return chat(userId, purpose, systemPrompt, userPrompt, jsonMode, null);
+    }
+
+    /** @param maxTokensOverride when non-null, use it for the first attempt instead of settings.llm.maxTokens */
+    public LlmResult chat(long userId, String purpose, String systemPrompt, String userPrompt, boolean jsonMode, Integer maxTokensOverride) {
         Settings s = db.loadSettings(userId);
         if (!isConfigured(s)) {
             return new LlmResult(false, null, s != null && s.llm != null ? s.llm.model : null, 0, 0, "not_configured", true);
@@ -72,7 +77,8 @@ public class LlmClient {
             int pt = 0, ct = 0;
             String modelName = s.llm.model;
             for (int attempt = 0; attempt < 2; attempt++) {
-                int mt = attempt == 0 ? s.llm.maxTokens : Math.min(8000, Math.max(s.llm.maxTokens * 2, s.llm.maxTokens + 1500));
+                int baseTokens = maxTokensOverride != null ? maxTokensOverride : s.llm.maxTokens;
+                int mt = attempt == 0 ? baseTokens : Math.min(8000, Math.max(baseTokens * 2, baseTokens + 1500));
                 body.put("max_tokens", mt);
                 HttpRequest req = HttpRequest.newBuilder(URI.create(url))
                         .timeout(Duration.ofSeconds(120))
