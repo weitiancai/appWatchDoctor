@@ -49,10 +49,12 @@ public class ApiController {
     private final XmlImportService xmlImportService;
     private final RuleEngine ruleEngine;
     private final ObjectMapper mapper;
+    private final com.appwatchdoctor.service.WaistPlanService waistPlanService;
 
     public ApiController(Db db, GoalService goalService, ReportService reportService, SummaryBuilder summaryBuilder,
                          LlmClient llm, PushService pushService, TestDataService testDataService,
-                         XmlImportService xmlImportService, RuleEngine ruleEngine, ObjectMapper mapper) {
+                         XmlImportService xmlImportService, RuleEngine ruleEngine, ObjectMapper mapper,
+                         com.appwatchdoctor.service.WaistPlanService waistPlanService) {
         this.db = db;
         this.goalService = goalService;
         this.reportService = reportService;
@@ -63,6 +65,7 @@ public class ApiController {
         this.xmlImportService = xmlImportService;
         this.ruleEngine = ruleEngine;
         this.mapper = mapper;
+        this.waistPlanService = waistPlanService;
     }
 
     // ============================================================ dashboard
@@ -467,7 +470,12 @@ public class ApiController {
         sch.put("monthlyDay", s.schedule.monthlyDay);
         sch.put("monthlyTime", s.schedule.monthlyTime);
         sch.put("anomalyEnabled", s.schedule.anomalyEnabled);
+        sch.put("planMorningEnabled", s.schedule.planMorningEnabled);
+        sch.put("planMorningTime", s.schedule.planMorningTime);
+        sch.put("planWorkoutEnabled", s.schedule.planWorkoutEnabled);
+        sch.put("planWorkoutTime", s.schedule.planWorkoutTime);
         out.put("schedule", sch);
+        out.put("planStartDate", s.planStartDate);
         Map<String, Object> l = new LinkedHashMap<>();
         l.put("enabled", s.llm.enabled);
         l.put("baseUrl", s.llm.baseUrl);
@@ -518,6 +526,10 @@ public class ApiController {
                 if (m.get("monthlyDay") instanceof Number n) s.schedule.monthlyDay = n.intValue();
                 if (m.get("monthlyTime") instanceof String v) s.schedule.monthlyTime = v;
                 if (m.get("anomalyEnabled") instanceof Boolean b) s.schedule.anomalyEnabled = b;
+                if (m.get("planMorningEnabled") instanceof Boolean b) s.schedule.planMorningEnabled = b;
+                if (m.get("planMorningTime") instanceof String v) s.schedule.planMorningTime = v;
+                if (m.get("planWorkoutEnabled") instanceof Boolean b) s.schedule.planWorkoutEnabled = b;
+                if (m.get("planWorkoutTime") instanceof String v) s.schedule.planWorkoutTime = v;
             }
             if (body.get("llm") instanceof Map<?, ?> p) {
                 Map<String, Object> m = (Map<String, Object>) p;
@@ -544,6 +556,29 @@ public class ApiController {
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", String.valueOf(e.getMessage())));
         }
+    }
+
+    @GetMapping("/plan/link")
+    public Map<String, Object> planLink(@AuthenticationPrincipal Long userId) {
+        LocalDate today = LocalDate.now();
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("date", today.toString());
+        out.put("token", waistPlanService.tokenFor(userId, today));
+        out.put("url", waistPlanService.planUrl(userId, today));
+        return out;
+    }
+
+    @PostMapping("/plan/push")
+    public Map<String, Object> planPush(@AuthenticationPrincipal Long userId, @RequestBody(required = false) Map<String, String> body) {
+        String kind = body == null ? "morning" : String.valueOf(body.getOrDefault("kind", "morning"));
+        LocalDate today = LocalDate.now();
+        boolean ok = "workout".equalsIgnoreCase(kind)
+                ? waistPlanService.workoutPush(userId, today, true)
+                : waistPlanService.morningPush(userId, today, true);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("ok", ok);
+        out.put("message", ok ? "已推送到 iPhone（Bark），点通知即可打开今日计划" : "推送失败：请检查 Bark 是否启用（配置 → iPhone 推送）");
+        return out;
     }
 
     @PostMapping("/push/test")

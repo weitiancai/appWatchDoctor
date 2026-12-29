@@ -369,3 +369,47 @@ p { margin: 0; }
   .status-hero { flex-direction: column; align-items: flex-start; }
   .sleep-chips { grid-template-columns: repeat(2, auto); }
 }
+
+/* ---------------- waist plan (public page) ---------------- */
+.plan-page { max-width: 880px; margin: 0 auto; padding: 22px 16px 48px; display: flex; flex-direction: column; gap: 14px; }
+.shell .plan-page { padding: 4px 0 24px; margin: 0; max-width: 900px; }
+.plan-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.plan-progress { min-width: 190px; }
+.plan-progress-text { font-size: 12.5px; color: var(--text-2); text-align: right; }
+.plan-progress-text b { font-size: 18px; color: var(--teal); }
+.plan-progress-bar { width: 190px; }
+.plan-goal-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.plan-goal-num { font-size: 28px; font-weight: 700; letter-spacing: -0.5px; }
+.plan-goal-num span { font-size: 12px; font-weight: 500; color: var(--text-3); margin-left: 3px; }
+.plan-goal-arrow { color: var(--text-3); }
+.plan-goal-target { font-size: 18px; font-weight: 700; color: var(--teal); }
+.plan-goal-target span { font-size: 12px; font-weight: 500; color: var(--text-3); margin-left: 3px; }
+.plan-goal-days { margin-left: auto; font-size: 12.5px; color: var(--text-2); }
+.plan-goal-msg { font-size: 13px; color: var(--text-2); margin: 10px 0 4px; }
+.plan-waist-form { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
+.plan-waist-form input { width: 110px; border: 1px solid var(--line); border-radius: 9px; padding: 7px 9px; }
+.task-list { display: flex; flex-direction: column; }
+.task-row {
+  display: flex; align-items: flex-start; gap: 10px; width: 100%; text-align: left; background: none; border: none; border-top: 1px solid var(--line-soft);
+  padding: 10px 2px; cursor: pointer; color: inherit; font: inherit;
+}
+.task-row:first-child { border-top: none; }
+.task-row:active { background: #f6f9fa; }
+.task-row:disabled { opacity: 0.7; }
+.task-check {
+  width: 22px; height: 22px; border-radius: 7px; border: 1.5px solid #c3ced8; background: #fff; flex-shrink: 0; margin-top: 1px;
+  display: grid; place-items: center; font-size: 13px; font-weight: 700; color: #fff; transition: background 0.12s, border-color 0.12s;
+}
+.task-row.done .task-check { background: var(--teal); border-color: var(--teal); }
+.task-row.done .task-title { color: var(--text-3); text-decoration: line-through; }
+.task-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.task-title { font-weight: 600; font-size: 13.5px; }
+.task-detail { font-size: 12px; color: var(--text-2); line-height: 1.5; }
+.task-time { font-size: 12px; color: var(--text-3); white-space: nowrap; padding-top: 2px; font-variant-numeric: tabular-nums; }
+.plan-weeks { margin-bottom: 10px; display: flex; flex-direction: column; gap: 4px; color: var(--text-2); }
+.plan-tips { display: flex; flex-direction: column; gap: 8px; border-top: 1px dashed var(--line); padding-top: 10px; }
+.plan-tip { font-size: 12.5px; color: var(--text-2); line-height: 1.65; background: #fafcfc; border: 1px solid var(--line-soft); border-radius: 9px; padding: 8px 10px; }
+@media (max-width: 560px) {
+  .plan-progress-text { text-align: left; }
+  .plan-goal-num { font-size: 24px; }
+}

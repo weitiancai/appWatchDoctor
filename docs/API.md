@@ -162,6 +162,21 @@ HAE 名称映射：`heart_rate_variability→hrv_sdnn`、`blood_oxygen_saturatio
 | DELETE | `/api/admin/metrics/{metric}` | 删除某指标的全部样本（清理错误命名的自定义指标），返回 `{ok,deleted}` |
 | POST | `/api/ask` | `{"question":"..."}` → `{answer, model, tokens}`；未配置大模型时 `400` |
 
+## 8.1 瘦腰计划（公开令牌，无需登录）
+
+令牌：`k = base64url("userId|yyyy-MM-dd") + "." + HMAC-SHA256(secret, "userId|yyyy-MM-dd")`，每天一个，签发当天 + 次日宽限；只能查看今日计划 / 打卡 / 记腰围。
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/public/plan?k=<令牌>` | 今日计划：`{date,weekday,dayIndex,totalDays,weekIndex,planStart,timetable[],workoutTitle,workoutSummary,workout[],progress{done,total,pct},waist{goal,latestValue},stats{daysCheckedLast7,tasksCheckedLast7},tips[],planWeeks[]}` |
+| POST | `/api/public/plan/complete` | `{"k":"<令牌>","taskKey":"t_water","done":true}` → 打卡/取消，返回 `{ok,progress}`；未知任务 400 |
+| POST | `/api/public/plan/waist` | `{"k":"<令牌>","value":88.5}` → 记录今日腰围（cm，50–200），返回 `{ok,waist}` |
+| GET | `/api/plan/link`（需登录） | 返回今日 `{date,token,url}`（登录后侧边栏「瘦腰计划」用） |
+| POST | `/api/plan/push`（需登录） | `{"kind":"morning"|"workout"}` → 立即强制推送今日时刻表 / 今日训练到 Bark |
+
+任务键：`t_wake t_breakfast t_am_move t_lunch t_after_lunch t_snack t_dinner t_water t_relax t_sleep`（+ 周一 `t_measure`）；训练键 `w<星期 1-7>_<n>` 如 `w2_1`。计划内容与说明见 `docs/WAIST_PLAN.md`。
+`settings.schedule` 新增：`planMorningEnabled` `planMorningTime`(默认 07:00) `planWorkoutEnabled` `planWorkoutTime`(默认 18:30)；`settings.planStartDate` 为计划开始日（首次访问自动设为当天）。
+
 ## 9. 规则 ID 一览
 
 | rule_id | 级别 | 触发 |

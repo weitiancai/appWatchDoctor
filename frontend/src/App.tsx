@@ -8,11 +8,13 @@ import Reports from './pages/Reports'
 import Goals from './pages/Goals'
 import History from './pages/History'
 import Settings from './pages/Settings'
+import PublicPlan from './pages/PublicPlan'
 import Ask from './pages/Ask'
 import ErrorBoundary from './components/ErrorBoundary'
 
 const NAV = [
   { to: '/dashboard', label: '概览', icon: '◎' },
+  { to: '/plan', label: '瘦腰计划', icon: '🌱' },
   { to: '/trends', label: '趋势', icon: '∿' },
   { to: '/reports', label: '报告', icon: '▤' },
   { to: '/goals', label: '目标', icon: '◈' },
@@ -55,6 +57,7 @@ export default function App() {
     return (
       <Routes>
         <Route path="/login" element={<Login onSuccess={() => { refreshMe(); nav('/dashboard') }} />} />
+        <Route path="/plan" element={<PublicPlan />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     )
@@ -100,6 +103,7 @@ export default function App() {
         <ErrorBoundary key={loc.pathname}>
           <Routes>
             <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/plan" element={<PublicPlan />} />
             <Route path="/trends" element={<Trends />} />
             <Route path="/reports" element={<Reports />} />
             <Route path="/goals" element={<Goals />} />

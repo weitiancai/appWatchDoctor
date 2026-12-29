@@ -387,6 +387,34 @@ public class Db {
         return jdbc.queryForList("SELECT * FROM ingest_log WHERE user_id=? ORDER BY id DESC LIMIT ?", userId, limit);
     }
 
+    // ---------------- waist plan task completions ----------------
+
+    public void setTaskDone(long userId, LocalDate day, String taskKey, boolean done) {
+        if (done) {
+            jdbc.update("MERGE INTO task_completions (user_id, plan_day, task_key, done_at) KEY(user_id, plan_day, task_key) VALUES (?,?,?,CURRENT_TIMESTAMP)",
+                    userId, java.sql.Date.valueOf(day), taskKey);
+        } else {
+            jdbc.update("DELETE FROM task_completions WHERE user_id=? AND plan_day=? AND task_key=?", userId, java.sql.Date.valueOf(day), taskKey);
+        }
+    }
+
+    public java.util.Set<String> taskKeysDone(long userId, LocalDate day) {
+        return new java.util.HashSet<>(jdbc.queryForList("SELECT task_key FROM task_completions WHERE user_id=? AND plan_day=?", String.class, userId, java.sql.Date.valueOf(day)));
+    }
+
+    public java.util.Set<LocalDate> taskDaysBetween(long userId, LocalDate from, LocalDate to) {
+        java.util.Set<LocalDate> out = new java.util.HashSet<>();
+        for (java.sql.Date d : jdbc.queryForList("SELECT DISTINCT plan_day FROM task_completions WHERE user_id=? AND plan_day>=? AND plan_day<=?", java.sql.Date.class, userId, java.sql.Date.valueOf(from), java.sql.Date.valueOf(to))) {
+            out.add(d.toLocalDate());
+        }
+        return out;
+    }
+
+    public int taskCountBetween(long userId, LocalDate from, LocalDate to) {
+        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM task_completions WHERE user_id=? AND plan_day>=? AND plan_day<=?", Integer.class, userId, java.sql.Date.valueOf(from), java.sql.Date.valueOf(to));
+        return n == null ? 0 : n;
+    }
+
     /** @return true when acquired (first time for this job+key) */
     public boolean tryAcquireJob(long userId, String job, String runKey) {
         try {

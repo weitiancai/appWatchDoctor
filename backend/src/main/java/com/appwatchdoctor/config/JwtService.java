@@ -98,6 +98,34 @@ public class JwtService {
         }
     }
 
+    /** Daily signed token for the public (no-login) waist-plan page: base64url("userId|yyyy-MM-dd").hmac */
+    public String planToken(long userId, java.time.LocalDate date) {
+        String payload = userId + "|" + date;
+        try {
+            return B64.encodeToString(payload.getBytes(StandardCharsets.UTF_8)) + "." + sign(payload);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** @return [userId, epochDay] or null when invalid */
+    public long[] verifyPlanToken(String token) {
+        if (token == null) return null;
+        try {
+            String[] parts = token.trim().split("\\.");
+            if (parts.length != 2) return null;
+            String payload = new String(B64D.decode(parts[0]), StandardCharsets.UTF_8);
+            if (!constantTimeEquals(sign(payload), parts[1])) return null;
+            String[] kv = payload.split("\\|");
+            if (kv.length != 2) return null;
+            long userId = Long.parseLong(kv[0]);
+            java.time.LocalDate d = java.time.LocalDate.parse(kv[1]);
+            return new long[]{userId, d.toEpochDay()};
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     private String sign(String data) throws Exception {
         Mac mac = Mac.getInstance("HmacSHA256");
         mac.init(new SecretKeySpec(secret, "HmacSHA256"));

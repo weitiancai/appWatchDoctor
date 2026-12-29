@@ -7,6 +7,8 @@ public class Settings {
     public Schedule schedule = new Schedule();
     public Llm llm = new Llm();
     public String ingestKey = "";
+    /** day the waist plan started (yyyy-MM-dd), set on first plan access */
+    public String planStartDate = "";
     /** include samples flagged as test data when generating reports (default true so the demo works) */
     public boolean includeTestData = true;
 
@@ -34,6 +36,10 @@ public class Settings {
         public int monthlyDay = 1;
         public String monthlyTime = "09:00";
         public boolean anomalyEnabled = true;
+        public boolean planMorningEnabled = true;
+        public String planMorningTime = "07:00";
+        public boolean planWorkoutEnabled = true;
+        public String planWorkoutTime = "18:30";
     }
 
     public static class Llm {

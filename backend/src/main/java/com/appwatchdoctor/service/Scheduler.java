@@ -25,11 +25,13 @@ public class Scheduler {
     private final Db db;
     private final ReportService reportService;
     private final AppProperties props;
+    private final WaistPlanService waistPlanService;
 
-    public Scheduler(Db db, ReportService reportService, AppProperties props) {
+    public Scheduler(Db db, ReportService reportService, AppProperties props, WaistPlanService waistPlanService) {
         this.db = db;
         this.reportService = reportService;
         this.props = props;
+        this.waistPlanService = waistPlanService;
     }
 
     @Scheduled(fixedDelay = 30000, initialDelay = 20000)
@@ -80,6 +82,22 @@ public class Scheduler {
                     log.info("generating weekly report {}..{} (user {})", start, end, userId);
                     reportService.generateAndPush(userId, "weekly", start, end, false, false);
                 }
+            }
+        }
+
+        // ---- waist plan: morning timetable push & daily workout push
+        if (s.schedule.planMorningEnabled) {
+            LocalTime due = parseTime(s.schedule.planMorningTime, LocalTime.of(7, 0));
+            if (!time.isBefore(due) && db.tryAcquireJob(userId, "plan_morning", "plan_morning:" + today)) {
+                log.info("sending waist-plan morning push for {} (user {})", today, userId);
+                waistPlanService.morningPush(userId, today, false);
+            }
+        }
+        if (s.schedule.planWorkoutEnabled) {
+            LocalTime due = parseTime(s.schedule.planWorkoutTime, LocalTime.of(18, 30));
+            if (!time.isBefore(due) && db.tryAcquireJob(userId, "plan_workout", "plan_workout:" + today)) {
+                log.info("sending waist-plan workout push for {} (user {})", today, userId);
+                waistPlanService.workoutPush(userId, today, false);
             }
         }
 

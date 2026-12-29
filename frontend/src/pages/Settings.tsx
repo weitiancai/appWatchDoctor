@@ -20,6 +20,7 @@ export default function Settings() {
   const [clearKey, setClearKey] = useState(false)
   const [pw, setPw] = useState({ old: '', neu: '' })
   const [xmlFile, setXmlFile] = useState<File | null>(null)
+  const [planLink, setPlanLink] = useState<{ url: string; token: string } | null>(null)
 
   const importXml = async () => {
     if (!xmlFile) return
@@ -41,6 +42,7 @@ export default function Settings() {
   const load = () => {
     api('/settings').then(setS).catch((e) => setErr(e.message))
     api('/usage?days=30').then(setUsage).catch(() => {})
+    api('/plan/link').then(setPlanLink).catch(() => {})
   }
   useEffect(load, [])
 
@@ -263,7 +265,45 @@ export default function Settings() {
               <option value="1">开启（规则命中橙/红 立即推送）</option><option value="0">关闭</option>
             </select>
           </label>
+          <label className="field"><span>瘦腰计划 · 早间推送</span>
+            <select value={s.schedule.planMorningEnabled ? '1' : '0'} onChange={(e) => set('schedule.planMorningEnabled', e.target.value === '1')}>
+              <option value="1">开启（时刻表 + 当日要点）</option><option value="0">关闭</option>
+            </select>
+          </label>
+          <label className="field"><span>早间推送时间</span>
+            <input type="time" value={s.schedule.planMorningTime || '07:00'} onChange={(e) => set('schedule.planMorningTime', e.target.value)} />
+          </label>
+          <label className="field"><span>瘦腰计划 · 训练推送</span>
+            <select value={s.schedule.planWorkoutEnabled ? '1' : '0'} onChange={(e) => set('schedule.planWorkoutEnabled', e.target.value === '1')}>
+              <option value="1">开启（今天练什么 + 动作组数）</option><option value="0">关闭</option>
+            </select>
+          </label>
+          <label className="field"><span>训练推送时间</span>
+            <input type="time" value={s.schedule.planWorkoutTime || '18:30'} onChange={(e) => set('schedule.planWorkoutTime', e.target.value)} />
+          </label>
         </div>
+      </section>
+
+      {/* ---------------- waist plan ---------------- */}
+      <section className="card">
+        <div className="card-title"><span>瘦腰计划（免登录打卡页）</span><span className="muted small">令牌每天更换；Bark 通知点开即带当日令牌</span></div>
+        <div className="kv">
+          <div className="kv-label">今日计划链接</div>
+          <div className="kv-value mono">{planLink?.url || '载入中…'}</div>
+          <button className="btn ghost small" onClick={() => planLink && copy(planLink.url, '今日计划链接')}>复制</button>
+          <button className="btn ghost small" onClick={() => { location.hash = '#/plan' }}>打开</button>
+        </div>
+        <div className="row gap wrap" style={{ marginTop: 10 }}>
+          <button className="btn ghost small" disabled={busy === 'plan1'} onClick={async () => {
+            setBusy('plan1'); setErr(''); setMsg('')
+            try { const r = await api('/plan/push', { method: 'POST', body: { kind: 'morning' } }); r.ok ? setMsg(r.message) : setErr(r.message) } catch (e: any) { setErr(e.message) } finally { setBusy('') }
+          }}>{busy === 'plan1' ? '发送中…' : '立即推送今日时刻表'}</button>
+          <button className="btn ghost small" disabled={busy === 'plan2'} onClick={async () => {
+            setBusy('plan2'); setErr(''); setMsg('')
+            try { const r = await api('/plan/push', { method: 'POST', body: { kind: 'workout' } }); r.ok ? setMsg(r.message) : setErr(r.message) } catch (e: any) { setErr(e.message) } finally { setBusy('') }
+          }}>{busy === 'plan2' ? '发送中…' : '立即推送今日训练'}</button>
+        </div>
+        <p className="hint">免登录页面只暴露当日计划、打卡状态与腰围目标，凭 HMAC 签名的当日令牌访问（有效期当天 + 次日宽限），无法修改其它任何数据。朋友/家人点到链接也只会看到你的计划页，不会进入后台。</p>
       </section>
 
       {/* ---------------- llm ---------------- */}
