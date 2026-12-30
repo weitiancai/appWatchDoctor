@@ -193,6 +193,8 @@ tail -f /opt/appwatchdoctor/logs/app.log | grep "xml import"
 | 接入日志没有记录 | 检查自动化是否启用/是否手动点过 Run；手机浏览器打开 `http://139.9.131.21/watchdoctor/api/v1/ping` 看是否 `"ok":true` |
 | 返回 401 invalid api key | 配置页复制错了；或你点过「轮换」密钥，需要回 App 更新 Header |
 | 返回 400 invalid json | 自动化格式要选 JSON；不要勾选 CSV |
+| HAE 报 `HTTP 404` / `No static resource api/v1/ingest%20` | 自动化里的 URL **尾部多了一个空格**（%20）。到 HAE 编辑该自动化，把地址末尾空格/换行删掉后重新保存；服务端也已做容错（nginx 去掉尾部空白 + 后端过滤器），即使没改也能收 |
+| 免登录链接被跳到登录页 | 已修复：未登录访问 `#/plan?k=...` 不再被重定向到 `/login`（含本地有过期 token 的情况）。如果浏览器缓存了旧前端，强制刷新一次（Cmd/Ctrl+Shift+R） |
 | 有数据但趋势图是空的 | 看时间范围是否选对；新接入没有历史可先走路线 C 导入 `export.xml` |
 | 没有 ECG / 睡眠 | 分别给 HAE 建 Workouts、ECG 自动化；睡眠需要戴表入睡 |
 | 报告只有模板文字、没有大模型解读 | 配置 → 大模型 → 填 API Key（DeepSeek 等）→ 保存 → 报告页点「生成今日日报」 |

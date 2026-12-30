@@ -46,7 +46,8 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (!loading && !me && loc.pathname !== '/login') nav('/login', { replace: true })
+    const isPublic = loc.pathname === '/login' || loc.pathname === '/plan'
+    if (!loading && !me && !isPublic) nav('/login', { replace: true })
   }, [loading, me, loc.pathname])
 
   if (loading) {

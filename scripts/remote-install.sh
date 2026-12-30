@@ -71,16 +71,23 @@ systemctl restart appwatchdoctor
 cp -f "$SRC/deploy/nginx-appwatchdoctor.conf" /etc/nginx/sites-available/appwatchdoctor.conf
 ln -sf /etc/nginx/sites-available/appwatchdoctor.conf /etc/nginx/sites-enabled/appwatchdoctor.conf
 python3 - <<'PY'
+import re
 p = '/etc/nginx/sites-enabled/default'
 s = open(p).read()
-if 'watchdoctor' not in s:
-    snippet = open('/opt/appwatchdoctor/src/deploy/nginx-watchdoctor-location.conf').read()
-    i = s.rstrip().rfind('}')
-    s = s[:i] + '\n' + snippet + '\n' + s[i:]
-    open(p, 'w').write(s)
-    print('patched port-80 site with /watchdoctor/ location')
-else:
-    print('port-80 site already contains watchdoctor')
+# remove any previous managed block, then re-insert the current one before the real server{} closing brace
+s = re.sub(r'\n?[ \t]*# --- appWatchDoctor \(managed by deploy\) ---.*?# --- /appWatchDoctor ---\n?', '\n', s, flags=re.S)
+snippet = open('/opt/appwatchdoctor/src/deploy/nginx-watchdoctor-location.conf').read().strip('\n')
+lines = s.split('\n')
+idx = None
+for i, l in enumerate(lines):
+    if l == '}' or (l.startswith('}') and l.strip() == '}'):
+        idx = i
+        break
+if idx is not None:
+    lines[idx:idx] = ['', snippet, '']
+    s = '\n'.join(lines)
+open(p, 'w').write(s)
+print('port-80 site: /watchdoctor/ location refreshed')
 PY
 nginx -t
 systemctl reload nginx

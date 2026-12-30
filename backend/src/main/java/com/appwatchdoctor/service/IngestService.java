@@ -186,6 +186,20 @@ public class IngestService {
             }
         }
 
+        // log sections we don't understand (helps diagnose HAE data-type mismatches)
+        try {
+            java.util.Set<String> known = java.util.Set.of("metrics", "workouts", "ecg", "symptoms", "heartRateNotifications",
+                    "stateOfMind", "cycleTracking", "medications", "samples", "sleep");
+            java.util.List<String> unknown = new ArrayList<>();
+            java.util.Iterator<String> names = data.fieldNames();
+            while (names.hasNext()) {
+                String k = names.next();
+                if (!known.contains(k)) unknown.add(k);
+            }
+            if (!unknown.isEmpty()) log.warn("ingest payload contains unhandled sections: {}", unknown);
+        } catch (Exception ignore) {
+        }
+
         String source = clientHeader != null && !clientHeader.isBlank() ? clientHeader : "hae";
         db.insertIngestLog(userId, source, samples, workouts, sleep, ecg, "ok", null);
 

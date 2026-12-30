@@ -21,6 +21,8 @@ JWT 为 HS256，`sub` 为 userId，30 天过期。
 健康检查，返回 `{"ok":true,"service":"appwatchdoctor","time":"..."}`。
 
 ### 2.2 `POST /api/v1/ingest`
+
+> 容错：路径尾部的空白（Health Auto Export 里 URL 多打一个空格，会以 `/api/v1/ingest%20` 到达）会被 nginx 重写与后端 `PathNormalizeFilter` 自动去掉，按正常 `/api/v1/ingest` 处理。
 接受 **Health Auto Export REST API（Export Version 2）** 格式的原生 payload，也接受简化格式。可选参数 `?test=true` 把这次上报标记为测试数据；可选 `?key=<接入密钥>`。
 
 Health Auto Export 格式（节选）：

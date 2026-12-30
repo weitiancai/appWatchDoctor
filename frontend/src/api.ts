@@ -44,7 +44,8 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
   }
   if (res.status === 401 && !path.startsWith('/auth/login')) {
     setToken(null);
-    if (!location.hash.startsWith('#/login')) location.hash = '#/login';
+    const h = location.hash || ''
+    if (!h.startsWith('#/login') && !h.startsWith('#/plan')) location.hash = '#/login';
     throw new ApiError('登录已过期，请重新登录', 401);
   }
   const ct = res.headers.get('content-type') || '';
