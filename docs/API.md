@@ -177,12 +177,12 @@ HAE 名称映射：`heart_rate_variability→hrv_sdnn`、`blood_oxygen_saturatio
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/api/public/plan?k=<令牌>` | 今日计划：`{date,weekday,dayIndex,totalDays,weekIndex,planStart,timetable[],workoutTitle,workoutSummary,workout[],progress{done,total,pct},waist{goal,latestValue},stats{daysCheckedLast7,tasksCheckedLast7},tips[],planWeeks[]}` |
-| POST | `/api/public/plan/complete` | `{"k":"<令牌>","taskKey":"t_water","done":true}` → 打卡/取消，返回 `{ok,progress}`；未知任务 400 |
+| POST | `/api/public/plan/complete` | `{"k":"<令牌>","taskKey":"w5_2","done":true}` → 打勾/取消**训练动作**，返回 `{ok,progress}`（progress = 今日训练 done/total/pct）。**只接受训练键 `w<星期>_<n>`**；时刻表/饮食键（`t_*`）或未知键返回 400「只有今日训练项目可以打卡」 |
 | POST | `/api/public/plan/waist` | `{"k":"<令牌>","value":88.5}` → 记录今日腰围（cm，50–200），返回 `{ok,waist}` |
 | GET | `/api/plan/link`（需登录） | 返回今日 `{date,token,url}`（登录后侧边栏「瘦腰计划」用） |
 | POST | `/api/plan/push`（需登录） | `{"kind":"morning"|"workout"}` → 立即强制推送今日时刻表 / 今日训练到 Bark |
 
-任务键：`t_wake t_breakfast t_am_move t_lunch t_after_lunch t_snack t_dinner t_water t_relax t_sleep`（+ 周一 `t_measure`）；训练键 `w<星期 1-7>_<n>` 如 `w2_1`。计划内容与说明见 `docs/WAIST_PLAN.md`。
+计划返回：`timetable[]` 为**只读建议**（`checkable:false`、无 done 状态）；`workout[]` 为可打卡动作（`key,name,prescription,tip,image,done`），`image` 是前端示意图键（`dead_bug/plank/glute_bridge/bird_dog/walk/squat/pushup/row/walk_bike/stretch/side_plank/crunch/leg_raise/split_squat/single_leg_bridge/walk_run/stroll/meal_prep`）。`progress` 只统计训练动作；`stats.daysCheckedLast7/tasksCheckedLast7` 只统计 `w*` 训练键。计划内容与说明见 `docs/WAIST_PLAN.md`。
 `settings.schedule` 新增：`planMorningEnabled` `planMorningTime`(默认 07:00) `planWorkoutEnabled` `planWorkoutTime`(默认 18:30)；`settings.planStartDate` 为计划开始日（首次访问自动设为当天）。
 
 ## 9. 规则 ID 一览

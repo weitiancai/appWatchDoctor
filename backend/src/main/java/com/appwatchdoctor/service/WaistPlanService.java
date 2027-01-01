@@ -29,7 +29,7 @@ public class WaistPlanService {
     public static final int TOTAL_DAYS = 84; // 12 weeks
 
     public record PlanTask(String key, String time, String title, String detail, String category) {}
-    public record WorkoutItem(String key, String name, String prescription, String tip) {}
+    public record WorkoutItem(String key, String name, String prescription, String tip, String image) {}
     public record WorkoutDay(String title, String summary, List<WorkoutItem> items) {}
 
     // ---------------- 每日时刻表 ----------------
@@ -50,47 +50,47 @@ public class WaistPlanService {
     // ---------------- 7 天训练轮换（周一..周日） ----------------
     private static final WorkoutDay[] WORKOUTS = new WorkoutDay[]{
             // 1 Mon
-            new WorkoutDay("核心 A + 快走 25 分钟", "约 25–30 分钟，组间休息 45–60 秒；动作慢而稳",
-                    List.of(new WorkoutItem("w1_1", "死虫 Dead Bug", "3×10/侧", "腰背贴地，手脚对侧慢放慢收，腰不要拱起"),
-                            new WorkoutItem("w1_2", "平板支撑", "3×30–45 秒", "肘在肩下，收腹夹臀，不塌腰"),
-                            new WorkoutItem("w1_3", "臀桥", "3×12", "脚跟发力，顶到髋伸直停 1 秒"),
-                            new WorkoutItem("w1_4", "鸟狗 Bird-dog", "3×10/侧", "四点支撑，对侧手脚伸直停 2 秒，骨盆别晃"),
-                            new WorkoutItem("w1_walk", "快走 25 分钟", "中等强度", "能说话但微喘，约 110–130 次/分"))),
+            new WorkoutDay("核心 A + 快走 25 分钟", "约 25–30 分钟，组间休息 45–60 秒；动作慢而稳。每个动作都有示例图",
+                    List.of(new WorkoutItem("w1_1", "死虫 Dead Bug", "3×10/侧", "仰卧、腰背贴地，对侧手和脚慢慢伸出再收回，腰不要拱起", "dead_bug"),
+                            new WorkoutItem("w1_2", "平板支撑", "3×30–45 秒", "手肘在肩膀正下方，收腹夹臀，身体成一条直线不塌腰", "plank"),
+                            new WorkoutItem("w1_3", "臀桥", "3×12", "仰卧屈膝，脚跟发力把屁股往上顶，顶到肩-髋-膝成直线停 1 秒", "glute_bridge"),
+                            new WorkoutItem("w1_4", "鸟狗 Bird-dog", "3×10/侧", "四点跪撑，对侧手和腿伸直停 2 秒，骨盆别晃", "bird_dog"),
+                            new WorkoutItem("w1_walk", "快走 25 分钟", "中等强度", "能说话但微喘，约 110–130 次/分", "walk"))),
             // 2 Tue
             new WorkoutDay("全身力量 A + 快走 20 分钟", "约 25 分钟，力量为主，休息 60 秒",
-                    List.of(new WorkoutItem("w2_1", "徒手深蹲", "3×12", "慢下 3 秒，膝盖顺脚尖方向，屁股向后坐"),
-                            new WorkoutItem("w2_2", "俯卧撑 / 跪姿俯卧撑", "3×8–12", "身体一条直线，下到胸部近地"),
-                            new WorkoutItem("w2_3", "弹力带 / 哑铃划船", "3×12/侧", "肩胛骨向脊柱夹，别耸肩"),
-                            new WorkoutItem("w2_4", "臀桥", "3×12", "顶峰停 1 秒"),
-                            new WorkoutItem("w2_walk", "快走 20 分钟", "中等强度", "饭后或下班均可"))),
+                    List.of(new WorkoutItem("w2_1", "徒手深蹲", "3×12", "脚与肩同宽，屁股向后坐、慢下 3 秒，膝盖顺脚尖方向", "squat"),
+                            new WorkoutItem("w2_2", "俯卧撑 / 跪姿俯卧撑", "3×8–12", "身体一条直线，下到胸口接近地面再推起；做不了就跪着做", "pushup"),
+                            new WorkoutItem("w2_3", "弹力带 / 哑铃划船", "3×12/侧", "身体前倾、背挺直，把弹力带/哑铃拉向髋侧，肩胛骨向脊柱夹", "row"),
+                            new WorkoutItem("w2_4", "臀桥", "3×12", "顶峰停 1 秒", "glute_bridge"),
+                            new WorkoutItem("w2_walk", "快走 20 分钟", "中等强度", "饭后或下班均可", "walk"))),
             // 3 Wed
             new WorkoutDay("主动恢复：快走/骑车 + 拉伸", "低强度恢复日，感觉轻松",
-                    List.of(new WorkoutItem("w3_1", "快走或骑车 35–40 分钟", "低强度", "能轻松说话"),
-                            new WorkoutItem("w3_2", "全身拉伸 8 分钟", "髋屈肌 / 腿后侧 / 胸椎 / 小腿", "每个动作停 20–30 秒，不弹震"))),
+                    List.of(new WorkoutItem("w3_1", "快走或骑车 35–40 分钟", "低强度", "能轻松说话，微微出汗即可", "walk_bike"),
+                            new WorkoutItem("w3_2", "全身拉伸 8 分钟", "髋屈肌 / 腿后侧 / 胸椎 / 小腿", "每个动作停 20–30 秒，不弹震", "stretch"))),
             // 4 Thu
             new WorkoutDay("核心 B + 快走 25 分钟", "约 25–30 分钟，腹部为主但不做颈部代偿",
-                    List.of(new WorkoutItem("w4_1", "侧平板", "3×20–30 秒/侧", "身体一条直线，髋别下沉"),
-                            new WorkoutItem("w4_2", "卷腹", "3×12", "下巴离胸一拳，用腹部卷起，别用手拉脖子"),
-                            new WorkoutItem("w4_3", "仰卧屈膝抬腿", "3×10–12", "腰部贴地；腰发力就只降到半程"),
-                            new WorkoutItem("w4_4", "鸟狗", "3×10/侧", "慢，停 2 秒"),
-                            new WorkoutItem("w4_walk", "快走 25 分钟", "中等强度", "微喘能说话"))),
+                    List.of(new WorkoutItem("w4_1", "侧平板", "3×20–30 秒/侧", "侧躺用小臂撑地，身体一条直线，髋别下沉", "side_plank"),
+                            new WorkoutItem("w4_2", "卷腹", "3×12", "仰卧屈膝，下巴离胸一拳，用腹部把肩胛卷起来，别用手拉脖子", "crunch"),
+                            new WorkoutItem("w4_3", "仰卧屈膝抬腿", "3×10–12", "仰卧屈膝 90°，慢慢放下再抬起；腰一离地就只做半程", "leg_raise"),
+                            new WorkoutItem("w4_4", "鸟狗", "3×10/侧", "慢，停 2 秒", "bird_dog"),
+                            new WorkoutItem("w4_walk", "快走 25 分钟", "中等强度", "微喘能说话", "walk"))),
             // 5 Fri
             new WorkoutDay("全身力量 B + 快走 20 分钟", "约 25 分钟，单腿与拉力",
-                    List.of(new WorkoutItem("w5_1", "分腿蹲", "3×10/侧", "上身直立，前脚全脚掌发力"),
-                            new WorkoutItem("w5_2", "弹力带 / 哑铃划船", "3×12/侧", "沉肩，拉向髋侧"),
-                            new WorkoutItem("w5_3", "单腿臀桥", "3×8–10/侧", "骨盆保持水平"),
-                            new WorkoutItem("w5_4", "平板支撑", "3×30 秒", "收腹，不塌腰"),
-                            new WorkoutItem("w5_walk", "快走 20 分钟", "中等强度", "可与家人同行"))),
+                    List.of(new WorkoutItem("w5_1", "分腿蹲", "3×10/侧", "前后脚分开站，上身直立，下蹲到前腿大腿接近水平", "split_squat"),
+                            new WorkoutItem("w5_2", "弹力带 / 哑铃划船", "3×12/侧", "沉肩，拉向髋侧", "row"),
+                            new WorkoutItem("w5_3", "单腿臀桥", "3×8–10/侧", "一脚踩地另一腿伸直抬起，屁股发力顶起，骨盆保持水平", "single_leg_bridge"),
+                            new WorkoutItem("w5_4", "平板支撑", "3×30 秒", "收腹，不塌腰", "plank"),
+                            new WorkoutItem("w5_walk", "快走 20 分钟", "中等强度", "可与家人同行", "walk"))),
             // 6 Sat
             new WorkoutDay("长有氧 + 核心 10 分钟", "周末有时间，走久一点",
-                    List.of(new WorkoutItem("w6_1", "快走 / 慢跑 40–50 分钟", "中等强度", "能说话但微喘；心率 110–140 次/分"),
-                            new WorkoutItem("w6_2", "死虫", "2×10/侧", "慢"),
-                            new WorkoutItem("w6_3", "侧平板", "2×20 秒/侧", "呼吸别憋气"))),
+                    List.of(new WorkoutItem("w6_1", "快走 / 慢跑 40–50 分钟", "中等强度", "能说话但微喘；心率 110–140 次/分", "walk_run"),
+                            new WorkoutItem("w6_2", "死虫", "2×10/侧", "慢，腰贴地", "dead_bug"),
+                            new WorkoutItem("w6_3", "侧平板", "2×20 秒/侧", "呼吸别憋气", "side_plank"))),
             // 7 Sun
             new WorkoutDay("休息恢复：散步 + 拉伸 + 备餐", "让身体恢复，顺便给下周做准备",
-                    List.of(new WorkoutItem("w7_1", "散步 20–30 分钟", "轻松", "完全放松地走"),
-                            new WorkoutItem("w7_2", "拉伸 10 分钟", "全身", "重点髋屈肌、腿后侧、胸"),
-                            new WorkoutItem("w7_3", "备餐 & 计划下周", "试做 1–2 顿健康餐，检查下周日程", "把鸡蛋、蔬菜、鸡胸/豆腐备好")))
+                    List.of(new WorkoutItem("w7_1", "散步 20–30 分钟", "轻松", "完全放松地走", "stroll"),
+                            new WorkoutItem("w7_2", "拉伸 10 分钟", "全身", "重点髋屈肌、腿后侧、胸", "stretch"),
+                            new WorkoutItem("w7_3", "备餐 & 计划下周", "试做 1–2 顿健康餐，检查下周日程", "把鸡蛋、蔬菜、鸡胸/豆腐备好", "meal_prep")))
     };
 
     public static final List<String> TIPS = List.of(
@@ -99,7 +99,8 @@ public class WaistPlanService {
             "腹肌的真相：练腹不能『局部减腰围脂肪』，腹肌是靠体脂下降露出来的（男性约 15% 开始隐约可见，12% 左右清晰）；核心训练让腹肌更紧实、保护腰椎。",
             "热量与蛋白：按 72kg / 175cm / 28 岁 + 每天快走估算，TDEE 约 2400 kcal；建议每天 1900–2100 kcal（缺口 300–400），蛋白 115–145g/天（1.6–2.0 g/kg），每周掉秤 0.3–0.5 kg。",
             "腰围预期：每天坚持走路 + 力量 + 缺口，多数人每周腰围降 0.5–0.8 cm；33 码回到 30 码大约对应腰围降到 80–82cm，12 周是合理起点。",
-            "训练不求多：每天 15–25 分钟，能做满 12 周比一次练猛更重要；组间休息 45–60 秒，动作慢而稳，宁少勿伤。"
+            "训练不求多：每天 15–25 分钟，能做满 12 周比一次练猛更重要；组间休息 45–60 秒，动作慢而稳，宁少勿伤。",
+            "只有「今日训练」需要打卡：每个动作点一下就算完成，动作旁有示例图；时刻表和饮食安排只是建议，不用打卡，做不到也不用焦虑。"
     );
 
     public static final List<String> PLAN_WEEKS = List.of(
@@ -169,21 +170,23 @@ public class WaistPlanService {
         int weekday = date.getDayOfWeek().getValue(); // 1=Mon..7=Sun
         Set<String> done = db.taskKeysDone(userId, date);
 
+        // timetable & meals are suggestions only (never checkable)
         List<Map<String, Object>> timetable = new ArrayList<>();
-        for (PlanTask t : TIMETABLE) timetable.add(taskView(t, done));
-        if (weekday == 1) timetable.add(taskView(WEEKLY_MEASURE, done));
+        for (PlanTask t : TIMETABLE) timetable.add(taskView(t));
+        if (weekday == 1) timetable.add(taskView(WEEKLY_MEASURE));
         timetable.sort((a, b) -> String.valueOf(a.get("time")).compareTo(String.valueOf(b.get("time"))));
 
+        // only the workout items are checkable
         WorkoutDay wd = WORKOUTS[weekday - 1];
         List<Map<String, Object>> workout = new ArrayList<>();
         int doneCount = 0, totalCount = 0;
-        for (Map<String, Object> t : timetable) { totalCount++; if (Boolean.TRUE.equals(t.get("done"))) doneCount++; }
         for (WorkoutItem it : wd.items()) {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("key", it.key());
             m.put("name", it.name());
             m.put("prescription", it.prescription());
             m.put("tip", it.tip());
+            m.put("image", it.image());
             m.put("done", done.contains(it.key()));
             workout.add(m);
             totalCount++;
@@ -210,14 +213,15 @@ public class WaistPlanService {
         return out;
     }
 
-    private static Map<String, Object> taskView(PlanTask t, Set<String> done) {
+    /** suggestion-only row (no done state / not checkable) */
+    private static Map<String, Object> taskView(PlanTask t) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("key", t.key());
         m.put("time", t.time());
         m.put("title", t.title());
         m.put("detail", t.detail());
         m.put("category", t.category());
-        m.put("done", done.contains(t.key()));
+        m.put("checkable", false);
         return m;
     }
 
@@ -228,18 +232,17 @@ public class WaistPlanService {
         };
     }
 
+    /** only workout items can be checked; timetable / meals are suggestions and rejected here */
     public boolean isValidTaskKey(LocalDate date, String key) {
         if (key == null || key.isBlank()) return false;
         int weekday = date.getDayOfWeek().getValue();
-        for (PlanTask t : TIMETABLE) if (t.key().equals(key)) return true;
-        if (weekday == 1 && WEEKLY_MEASURE.key().equals(key)) return true;
         for (WorkoutItem it : WORKOUTS[weekday - 1].items()) if (it.key().equals(key)) return true;
         return false;
     }
 
     /** Toggle/complete a task; returns the updated progress block. */
     public Map<String, Object> completeTask(long userId, LocalDate date, String taskKey, boolean done) {
-        if (!isValidTaskKey(date, taskKey)) throw new IllegalArgumentException("未知任务: " + taskKey);
+        if (!isValidTaskKey(date, taskKey)) throw new IllegalArgumentException("只有今日训练项目可以打卡（时刻表与饮食只是建议）");
         db.setTaskDone(userId, date, taskKey, done);
         // recompute progress from a fresh build (cheap enough)
         Map<String, Object> plan = buildPlan(userId, date);
@@ -310,12 +313,12 @@ public class WaistPlanService {
         long dayIndex = ((Number) plan.get("dayIndex")).longValue();
         StringBuilder sb = new StringBuilder();
         sb.append("第 ").append(dayIndex).append("/").append(TOTAL_DAYS).append(" 天 · 今日训练：").append(plan.get("workoutTitle")).append("\n");
-        sb.append("· 起床温水 + 空腹称重｜早餐蛋白 25–30g\n");
-        sb.append("· 午餐先菜再肉后主食｜饭后走 10–15 分钟\n");
-        sb.append("· 晚餐主食减半、20 点前吃完｜不喝含糖饮料\n");
-        sb.append("· 喝水 1.5–2L｜每坐 1 小时起身 2 分钟\n");
-        sb.append("· 22:45 上床，睡够 7 小时\n");
-        sb.append("点开今日计划，完成一项点一下 ✓");
+        sb.append("【训练·需打卡】点开看动作示例图，做一项勾一项\n");
+        sb.append("【饮食作息·仅供参考，不用打卡】\n");
+        sb.append("· 早餐蛋白 25–30g｜午餐先菜再肉后主食\n");
+        sb.append("· 晚餐主食减半、20 点前｜饭后走 10–15 分钟\n");
+        sb.append("· 喝水 1.5–2L｜每坐 1 小时起身｜22:45 上床\n");
+        sb.append("打开今日训练 →");
         return sb.toString();
     }
 
@@ -327,7 +330,7 @@ public class WaistPlanService {
         for (Map<String, Object> it : items) {
             sb.append("· ").append(it.get("name")).append("  ").append(it.get("prescription")).append("\n");
         }
-        sb.append("点开今日计划逐项打卡 ✓");
+        sb.append("每个动作点开有示例图，做完勾一下 ✓");
         return sb.toString();
     }
 

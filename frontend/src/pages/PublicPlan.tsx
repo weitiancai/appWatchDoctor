@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api, fmt } from '../api'
 import { LineChart, Progress } from '../components/Chart'
+import ExerciseArt from '../components/ExerciseArt'
 
 function verdictTone(v: string): string {
   switch (v) {
@@ -10,19 +11,6 @@ function verdictTone(v: string): string {
     case 'UNREALISTIC': return 'urgent'
     default: return 'muted'
   }
-}
-
-function TaskRow({ done, title, detail, meta, onToggle, busy }: { done: boolean; title: string; detail?: string; meta?: string; onToggle: () => void; busy?: boolean }) {
-  return (
-    <button type="button" className={'task-row' + (done ? ' done' : '')} onClick={onToggle} disabled={busy}>
-      <span className="task-check" aria-label={done ? '已完成' : '未完成'}>{done ? '✓' : ''}</span>
-      <span className="task-body">
-        <span className="task-title">{title}</span>
-        {detail && <span className="task-detail">{detail}</span>}
-      </span>
-      {meta && <span className="task-time">{meta}</span>}
-    </button>
-  )
 }
 
 export default function PublicPlan() {
@@ -55,15 +43,13 @@ export default function PublicPlan() {
   const toggle = async (key: string, done: boolean) => {
     if (busyKey) return
     setBusyKey(key)
-    // optimistic update
+    // optimistic update (only workout items are checkable)
     const apply = (d: boolean) => setPlan((p: any) => {
       if (!p) return p
       const next = { ...p }
-      next.timetable = (p.timetable || []).map((t: any) => (t.key === key ? { ...t, done: d } : t))
       next.workout = (p.workout || []).map((t: any) => (t.key === key ? { ...t, done: d } : t))
-      const all = [...next.timetable, ...next.workout]
-      const doneN = all.filter((t: any) => t.done).length
-      next.progress = { done: doneN, total: all.length, pct: all.length ? Math.round((doneN * 100) / all.length) : 0 }
+      const doneN = next.workout.filter((t: any) => t.done).length
+      next.progress = { done: doneN, total: next.workout.length, pct: next.workout.length ? Math.round((doneN * 100) / next.workout.length) : 0 }
       return next
     })
     apply(done)
@@ -123,7 +109,7 @@ export default function PublicPlan() {
           </p>
         </div>
         <div className="plan-progress">
-          <div className="plan-progress-text">今日完成 <b>{pr.done}</b> / {pr.total}</div>
+          <div className="plan-progress-text">今日训练 <b>{pr.done}</b> / {pr.total}</div>
           <div className="plan-progress-bar"><Progress value={(pr.pct || 0) / 100} /></div>
         </div>
       </header>
@@ -169,29 +155,49 @@ export default function PublicPlan() {
         </form>
       </div>
 
-      {/* ---------------- today's workout ---------------- */}
+      {/* ---------------- today's workout (the only checkable part) ---------------- */}
       <div className="card">
         <div className="card-title">
           <span>🏋️ 今日训练 · {plan.workoutTitle}</span>
-          <span className="muted small">点击逐项打卡</span>
+          <span className="muted small">点动作勾选打卡 · 附示例图</span>
         </div>
-        <p className="muted small" style={{ marginBottom: 8 }}>{plan.workoutSummary}</p>
-        <div className="task-list">
+        <p className="muted small" style={{ marginBottom: 10 }}>{plan.workoutSummary}</p>
+        <div className="ex-list">
           {(plan.workout || []).map((it: any) => (
-            <TaskRow key={it.key} done={!!it.done} title={it.name} meta={it.prescription} detail={it.tip} busy={busyKey === it.key} onToggle={() => toggle(it.key, !it.done)} />
+            <div className={'ex-item' + (it.done ? ' done' : '')} key={it.key}>
+              <button type="button" className="ex-head" onClick={() => toggle(it.key, !it.done)} disabled={busyKey === it.key}>
+                <span className="task-check">{it.done ? '✓' : ''}</span>
+                <span className="ex-head-text">
+                  <span className="task-title">{it.name}</span>
+                  <span className="ex-pres">{it.prescription}</span>
+                </span>
+                <span className="ex-done-label">{it.done ? '已完成' : '点我打卡'}</span>
+              </button>
+              <div className="ex-body">
+                <ExerciseArt id={it.image} />
+                <div className="ex-tip">{it.tip}</div>
+              </div>
+            </div>
           ))}
         </div>
       </div>
 
-      {/* ---------------- timetable ---------------- */}
+      {/* ---------------- suggestions (no check-in) ---------------- */}
       <div className="card">
         <div className="card-title">
-          <span>📋 今日时刻表</span>
-          <span className="muted small">做完一项点一下</span>
+          <span>🍽️ 今日建议时刻表</span>
+          <span className="chip muted small">仅供参考 · 不用打卡</span>
         </div>
-        <div className="task-list">
+        <p className="muted small" style={{ marginBottom: 8 }}>饮食、喝水、作息只是建议，按自己的节奏来，不用逐条勾选；每天只需完成上面的训练打卡。</p>
+        <div className="suggest-list">
           {(plan.timetable || []).map((t: any) => (
-            <TaskRow key={t.key} done={!!t.done} title={t.title} meta={t.time} detail={t.detail} busy={busyKey === t.key} onToggle={() => toggle(t.key, !t.done)} />
+            <div className="suggest-row" key={t.key}>
+              <span className="suggest-time">{t.time}</span>
+              <span className="suggest-body">
+                <span className="suggest-title">{t.title}</span>
+                <span className="task-detail">{t.detail}</span>
+              </span>
+            </div>
           ))}
         </div>
       </div>
@@ -200,8 +206,8 @@ export default function PublicPlan() {
       <div className="card">
         <div className="card-title"><span>打卡与说明</span></div>
         <p className="small" style={{ marginBottom: 10 }}>
-          近 7 天已打卡 <b>{plan.stats?.daysCheckedLast7 ?? 0}</b>/7 天，共 <b>{plan.stats?.tasksCheckedLast7 ?? 0}</b> 项。
-          {plan.stats?.daysCheckedLast7 >= 5 ? ' 保持得很好，比一次练猛更有用。' : ' 先从最关键的 3 项开始：训练、喝水不喝甜饮、23:00 前睡。'}
+          近 7 天训练打卡 <b>{plan.stats?.daysCheckedLast7 ?? 0}</b>/7 天，共完成 <b>{plan.stats?.tasksCheckedLast7 ?? 0}</b> 个动作。
+          {(plan.stats?.daysCheckedLast7 ?? 0) >= 5 ? ' 保持得很好，比一次练猛更有用。' : ' 先从每周 3 次训练开始，做完一个动作点一下就算。'}
         </p>
         <div className="plan-weeks">
           {(plan.planWeeks || []).map((w: string, i: number) => <div key={i} className="small">· {w}</div>)}

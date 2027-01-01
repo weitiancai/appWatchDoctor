@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Apple Watch 医生 · 项目导览</title>
+<style>
+  :root {
+    --bg: #0f1419;
+    --bg-soft: #151c23;
+    --panel: #ffffff;
+    --ink: #14181d;
+    --ink-2: #4a5560;
+    --ink-3: #7b8792;
+    --line: #e4e9ee;
+    --accent: #17a673;
+    --accent-soft: #e8f7f0;
+    --warn: #d98324;
+    --warn-soft: #fdf3e6;
+    --blue: #2f6feb;
+    --blue-soft: #eaf1fe;
+    --radius: 14px;
+    --mono: "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 78px; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+    color: var(--ink);
+    background: #f6f8fa;
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  /* ---------- 顶部导航 ---------- */
+  .topbar {
+    position: sticky; top: 0; z-index: 20;
+    backdrop-filter: saturate(180%) blur(14px);
+    background: rgba(255,255,255,.84);
+    border-bottom: 1px solid var(--line);
+  }
+  .topbar-inner {
+    max-width: 1080px; margin: 0 auto; padding: 12px 24px;
+    display: flex; align-items: center; gap: 18px;
+  }
+  .topbar .mark { display: flex; align-items: center; gap: 9px; font-weight: 700; letter-spacing: .2px; }
+  .topbar .heart {
+    width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center;
+    background: linear-gradient(135deg, #17a673, #0f8f9e); color: #fff; font-size: 14px;
+  }
+  .topbar nav { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+  .topbar nav a {
+    font-size: 13.5px; color: var(--ink-2); padding: 6px 10px; border-radius: 8px;
+  }
+  .topbar nav a:hover { background: #eef2f5; color: var(--ink); text-decoration: none; }
+
+  /* ---------- 头部 ---------- */
+  header.hero {
+    background:
+      radial-gradient(1000px 380px at 12% -10%, rgba(23,166,115,.34), transparent 62%),
+      radial-gradient(760px 320px at 88% 0%, rgba(47,111,235,.28), transparent 60%),
+      var(--bg);
+    color: #eaf1f6;
+    padding: 62px 24px 58px;
+  }
+  .hero-inner { max-width: 1080px; margin: 0 auto; }
+  .kicker {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 12.5px; letter-spacing: .12em; text-transform: uppercase;
+    color: #8fe3c1; border: 1px solid rgba(143,227,193,.32);
+    background: rgba(143,227,193,.08);
+    padding: 4px 12px; border-radius: 999px;
+  }
+  h1 { font-size: 40px; line-height: 1.25; margin: 20px 0 14px; letter-spacing: -.5px; }
+  h1 small { display: block; font-size: 17px; font-weight: 500; color: #a9bbc7; margin-top: 10px; letter-spacing: 0; }
+  .hero p.lead { max-width: 760px; color: #c3d2dc; font-size: 16px; margin: 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 26px; }
+  .chip {
+    font-size: 12.5px; font-family: var(--mono);
+    padding: 5px 11px; border-radius: 999px;
+    background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); color: #d6e3ec;
+  }
+  .hero-meta { display: flex; flex-wrap: wrap; gap: 26px; margin-top: 30px; }
+  .hero-meta div { font-size: 13px; color: #93a7b5; }
+  .hero-meta b { display: block; font-size: 19px; color: #fff; font-weight: 650; font-family: var(--mono); }
+
+  /* ---------- 通用布局 ---------- */
+  main { max-width: 1080px; margin: 0 auto; padding: 8px 24px 40px; }
+  section { padding: 46px 0 8px; }
+  section > h2 {
+    font-size: 24px; margin: 0 0 6px; letter-spacing: -.2px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  section > h2 .num {
+    font-family: var(--mono); font-size: 12px; color: var(--accent);
+    background: var(--accent-soft); border-radius: 6px; padding: 2px 8px;
+  }
+  section > p.sub { color: var(--ink-3); margin: 0 0 22px; font-size: 14.5px; }
+
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 22px 24px; box-shadow: 0 1px 2px rgba(16,24,32,.04);
+  }
+  .grid { display: grid; gap: 16px; }
+  .g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+  /* ---------- 代码 ---------- */
+  pre {
+    margin: 0; padding: 18px 20px; overflow-x: auto;
+    background: var(--bg-soft); color: #d7e3ec;
+    border-radius: 12px; font-family: var(--mono); font-size: 13px; line-height: 1.75;
+    border: 1px solid #24303a;
+  }
+  pre .c { color: #7f9aad; }        /* 注释 */
+  pre .k { color: #8fe3c1; }        /* 目录/命令 */
+  pre .hl { color: #ffcf87; }       /* 重点 */
+  .code-wrap { position: relative; }
+  .code-wrap .label {
+    position: absolute; top: 10px; right: 12px;
+    font-size: 11px; color: #8ba3b5; font-family: var(--mono);
+    background: rgba(255,255,255,.06); border: 1px solid #2b3944;
+    padding: 2px 8px; border-radius: 6px;
+  }
+  code.inline {
+    font-family: var(--mono); font-size: 12.5px; background: #eef2f5;
+    border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; color: #2b3944;
+  }
+
+  /* ---------- 数据流 ---------- */
+  .flow { display: grid; gap: 10px; margin-top: 6px; }
+  .flow-row { display: grid; grid-template-columns: 148px 1fr; gap: 14px; align-items: center; }
+  .flow-row .tag {
+    font-family: var(--mono); font-size: 12px; text-align: center; padding: 8px 6px;
+    border-radius: 9px; background: var(--accent-soft); color: #0e7d57; border: 1px solid #c6ebdb;
+  }
+  .flow-row .tag.blue { background: var(--blue-soft); color: #2454b8; border-color: #cfdefd; }
+  .flow-row .tag.warn { background: var(--warn-soft); color: #a86212; border-color: #f6e0c4; }
+  .flow-row .tag.dark { background: #eef1f4; color: #404d58; border-color: #dde3e9; }
+  .flow-row .body { font-size: 14px; color: var(--ink-2); }
+  .flow-row .body b { color: var(--ink); }
+
+  /* ---------- 模块卡 ---------- */
+  .mod { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+  .mod h4 { margin: 0 0 2px; font-size: 15px; display: flex; align-items: baseline; gap: 8px; }
+  .mod h4 span.path { font-family: var(--mono); font-size: 11.5px; color: var(--ink-3); font-weight: 400; }
+  .mod p { margin: 6px 0 0; font-size: 13.5px; color: var(--ink-2); }
+  .mod ul { margin: 8px 0 0; padding-left: 18px; font-size: 13px; color: var(--ink-2); }
+  .mod li { margin: 2px 0; }
+  .mod li code { font-family: var(--mono); font-size: 11.8px; color: #2454b8; }
+
+  /* ---------- 表格 ---------- */
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; background: #fafbfc; }
+  tbody tr:last-child td { border-bottom: none; }
+  td code, th code { font-family: var(--mono); font-size: 12px; color: #2454b8; }
+  .table-card { padding: 0; overflow: hidden; }
+  .table-card .pad { padding: 16px 20px 4px; }
+
+  /* ---------- 步骤 ---------- */
+  .steps { display: grid; gap: 14px; }
+  .step {
+    display: grid; grid-template-columns: 40px 1fr; gap: 16px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px;
+  }
+  .step .n {
+    width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--ink); color: #fff; font-family: var(--mono); font-size: 14px;
+  }
+  .step h4 { margin: 3px 0 4px; font-size: 15px; }
+  .step .hint { margin: 0 0 12px; font-size: 13.5px; color: var(--ink-2); }
+
+  .callout {
+    display: grid; grid-template-columns: 26px 1fr; gap: 12px;
+    border-left: 3px solid var(--warn); background: var(--warn-soft);
+    padding: 14px 16px; border-radius: 8px; font-size: 13.5px; color: #7a4708;
+  }
+  .callout.info { border-color: var(--blue); background: var(--blue-soft); color: #23478f; }
+  .callout b { color: inherit; }
+
+  footer {
+    border-top: 1px solid var(--line); background: #fff;
+    padding: 26px 24px 34px; color: var(--ink-3); font-size: 13px;
+  }
+  footer .inner { max-width: 1080px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; }
+  footer .dot { color: #c7d0d8; }
+
+  @media (max-width: 900px) {
+    .g3, .g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    h1 { font-size: 31px; }
+    .topbar nav { display: none; }
+  }
+  @media (max-width: 620px) {
+    .g2, .g3, .g4 { grid-template-columns: 1fr; }
+    .flow-row { grid-template-columns: 1fr; gap: 6px; }
+    .hero-meta { gap: 18px; }
+    main { padding: 0 16px 32px; }
+    header.hero { padding: 44px 16px 40px; }
+    .step { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-inner">
+    <div class="mark"><span class="heart">♥</span> Watch Doctor</div>
+    <nav>
+      <a href="#overview">它是什么</a>
+      <a href="#tree">目录结构</a>
+      <a href="#modules">主要模块</a>
+      <a href="#run">怎么跑起来</a>
+      <a href="#deploy">部署与配置</a>
+      <a href="#pitfalls">易踩的坑</a>
+    </nav>
+  </div>
+</div>
+
+<header class="hero">
+  <div class="hero-inner">
+    <span class="kicker">PROJECT TOUR · app-watch-doctor</span>
+    <h1>Apple Watch 医生
+      <small>把 Apple Watch 的健康数据收进自己的服务器，用「个人基线 + 确定性规则 + 云端大模型」生成健康简报，再推回 iPhone。</small>
+    </h1>
+    <p class="lead">一个单人使用的个人健康数据中枢：后端 Java 17 / Spring Boot 3，前端 React 18 + Vite，数据落在本地 H2 文件库，不依赖 MySQL，也不上传原始样本给模型 —— 模型只读压缩后的摘要包。</p>
+    <div class="chips">
+      <span class="chip">Java 17</span>
+      <span class="chip">Spring Boot 3.2.5</span>
+      <span class="chip">JdbcTemplate + H2</span>
+      <span class="chip">React 18</span>
+      <span class="chip">TypeScript</span>
+      <span class="chip">Vite 5</span>
+      <span class="chip">HashRouter</span>
+      <span class="chip">自绘 SVG 图表</span>
+      <span class="chip">Nginx + systemd</span>
+    </div>
+    <div class="hero-meta">
+      <div><b>~7.8k</b>行 Java / TS / CSS</div>
+      <div><b>12</b>条确定性健康规则</div>
+      <div><b>9</b>个前端页面</div>
+      <div><b>18080</b>后端端口</div>
+      <div><b>/watchdoctor/</b>已部署入口</div>
+    </div>
+  </div>
+</header>
+
+<main>
+
+  <!-- 1. 概览 -->
+  <section id="overview">
+    <h2><span class="num">01</span>它是什么，数据怎么流动</h2>
+    <p class="sub">整条链路只有两个「外部依赖」：iPhone 上的 Health Auto Export（或导出 XML），以及你自选的 OpenAI 兼容大模型。</p>
+
+    <div class="card">
+      <div class="flow">
+        <div class="flow-row">
+          <div class="tag">采集端</div>
+          <div class="body"><b>Apple Watch Series 7 → iPhone 健康（HealthKit）</b>：心率 / 静息心率 / HRV / 血氧 / 呼吸频率 / 睡眠分期 / ECG / VO₂max / 运动等。</div>
+        </div>
+        <div class="flow-row">
+          <div class="tag">上报</div>
+          <div class="body"><b>Health Auto Export 的 REST API 自动化</b>定时 POST JSON（带 <code class="inline">X-API-Key</code>）；也兼容简化 JSON、快捷指令，以及「健康」App 导出的 <code class="inline">export.xml</code> 历史数据。</div>
+        </div>
+        <div class="flow-row">
+          <div class="tag blue">入口</div>
+          <div class="body"><b>Nginx</b> 托管前端静态文件，并把 <code class="inline">/api</code> 反代到 <code class="inline">127.0.0.1:18080</code> 的 Spring Boot。</div>
+        </div>
+        <div class="flow-row">
+          <div class="tag dark">加工</div>
+          <div class="body"><b>写入 → 规则 → 摘要 → 模型</b>：样本去重归一入库，规则引擎用「28 天中位数 + MAD」算个人基线并命中异常；只把几百 token 的摘要包交给大模型输出结构化 JSON，坏掉时自动退化为规则模板。</div>
+        </div>
+        <div class="flow-row">
+          <div class="tag warn">输出</div>
+          <div class="body"><b>报告 + 推送</b>：日 / 周 / 月报存库并在网页查看，Bark 推到 iPhone 通知栏，橙 / 红级异常即时推送（按事件去重）。</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. 目录结构 -->
+  <section id="tree">
+    <h2><span class="num">02</span>目录结构</h2>
+    <p class="sub">仓库根目录只有 6 个入口：三份文档、后端、前端、部署与脚本。真正写代码的地方只有 <code class="inline">backend/</code> 和 <code class="inline">frontend/</code>。</p>
+
+    <div class="code-wrap">
+      <span class="label">tree</span>
+<pre><span class="k">app-watch-doctor/</span>
+├── README.md                     <span class="c">项目说明：能力矩阵、页面清单、架构图、配置项</span>
+├── IPHONE_APPLE_WATCH_GUIDE.md   <span class="c">iPhone / Watch 端接入与操作手册（必读）</span>
+├── DESIGN.md                     <span class="c">系统设计文档 v1.0，含技术决策记录</span>
+├── docs/
+│   ├── API.md                    <span class="c">后端接口清单 + 示例 + 规则 ID 一览</span>
+│   ├── DEPLOYMENT.md             <span class="c">服务器部署、Nginx、systemd、备份、排错</span>
+│   ├── WAIST_PLAN.md             <span class="c">12 周瘦腰计划的时刻表 / 训练 / 饮食说明</span>
+│   └── project-tour.html         <span class="c">本页（项目导览）</span>
+├── <span class="hl">backend/</span>                      <span class="c">Java 17 + Spring Boot 3.2.5，Maven 项目</span>
+│   ├── pom.xml
+│   └── src/main/
+│       ├── java/com/appwatchdoctor/
+│       │   ├── WatchDoctorApplication.java
+│       │   ├── config/           <span class="c">6 个类：配置绑定、JWT、鉴权过滤器、初始化、路径归一</span>
+│       │   ├── domain/           <span class="c">Settings（JSON 存库）、MetricCatalog（指标字典）</span>
+│       │   ├── repo/Db.java      <span class="c">447 行，全部 SQL 都在这一个类里</span>
+│       │   ├── service/          <span class="c">11 个服务：摄入 / 规则 / 报告 / 推送 / LLM / 目标…</span>
+│       │   └── web/              <span class="c">4 个 Controller：认证 / 上报 / 业务 API / 计划</span>
+│       └── resources/
+│           ├── application.yml   <span class="c">端口、H2 路径、watchdoctor.* 配置</span>
+│           └── schema.sql        <span class="c">幂等建表（16 张表）</span>
+├── <span class="hl">frontend/</span>                     <span class="c">React 18 + TypeScript + Vite 5</span>
+│   ├── vite.config.ts            <span class="c">base './' + /api 代理到 18080</span>
+│   └── src/
+│       ├── App.tsx               <span class="c">HashRouter、登录态、侧边栏布局</span>
+│       ├── api.ts                <span class="c">fetch 封装（JWT、401 回登录页）+ 格式化</span>
+│       ├── labels.ts             <span class="c">指标中文名 / 单位 / 精度</span>
+│       ├── styles.css            <span class="c">全部样式（变量 + 响应式断点）</span>
+│       ├── components/           <span class="c">Chart.tsx（Sparkline / LineChart / Bars / Progress）、ErrorBoundary</span>
+│       └── pages/                <span class="c">9 个页面：登录 / 概览 / 瘦腰 / 趋势 / 报告 / 目标 / 问医生 / 历史 / 配置</span>
+├── deploy/                       <span class="c">appwatchdoctor.service + 两份 Nginx 站点配置</span>
+└── scripts/
+    ├── deploy.sh                 <span class="c">本机一键：打包上传 → 远端安装</span>
+    ├── remote-install.sh         <span class="c">服务器端幂等安装 / 升级（构建 jar 与 dist）</span>
+    └── upload-export.sh          <span class="c">1GB+ export.xml 分块压缩上传（断点续传 + sha256）</span></pre>
+    </div>
+  </section>
+
+  <!-- 3. 主要模块 -->
+  <section id="modules">
+    <h2><span class="num">03</span>主要模块</h2>
+    <p class="sub">后端按「配置 / 领域 / 数据访问 / 服务 / 接口」五层切分；前端按页面切分，公共逻辑只有 api、labels、Chart 三处。</p>
+
+    <h3 style="font-size:16px;margin:20px 0 10px;color:var(--ink-2)">后端 · com.appwatchdoctor</h3>
+    <div class="grid g3">
+      <div class="mod">
+        <h4>config <span class="path">/config</span></h4>
+        <p>地基：配置、鉴权、首次启动初始化。</p>
+        <ul>
+          <li><code>AppProperties</code>：绑定 <code>watchdoctor.*</code></li>
+          <li><code>JwtService</code>：手写 HS256 签发 / 校验，30 天</li>
+          <li><code>JwtAuthFilter</code> + <code>SecurityConfig</code>：Bearer → SecurityContext</li>
+          <li><code>DataInitializer</code>：admin、档案、默认设置、ingestKey</li>
+          <li><code>PathNormalizeFilter</code>：兼容 <code>/watchdoctor/</code> 子路径</li>
+        </ul>
+      </div>
+      <div class="mod">
+        <h4>domain <span class="path">/domain</span></h4>
+        <p>纯数据定义，不含业务逻辑。</p>
+        <ul>
+          <li><code>Settings</code>：时区 / 推送 / 排程 / 大模型 / 接入密钥，整体存成 JSON</li>
+          <li><code>MetricCatalog</code>：内置 35 项指标 + HealthKit 名称映射 + 自定义指标</li>
+        </ul>
+      </div>
+      <div class="mod">
+        <h4>repo <span class="path">/repo/Db.java</span></h4>
+        <p>唯一的 SQL 出口（447 行）。</p>
+        <ul>
+          <li>样本 / 睡眠 / 运动 / ECG / 发现 / 报告 / 目标 / 用量 / 日志 / 任务锁</li>
+          <li>用 JdbcTemplate，不走 JPA：启动快、内存小、聚合 SQL 可控</li>
+        </ul>
+      </div>
+      <div class="mod">
+        <h4>service · 数据进入 <span class="path">Ingest / XmlImport</span></h4>
+        <p>两种数据源，一套归一化。</p>
+        <ul>
+          <li><code>IngestService</code>：HAE REST v2、简化 JSON、单位换算、按 (指标, 时间, 来源) 去重</li>
+          <li><code>XmlImportService</code>：StAX 流式解析 export.xml，含睡眠分期；累计型指标按来源去重求和</li>
+        </ul>
+      </div>
+      <div class="mod">
+        <h4>service · 算 <span class="path">RuleEngine / GoalService</span></h4>
+        <p>确定性部分，可复现、可测试。</p>
+        <ul>
+          <li>个人基线：28 天滚动中位数 + MAD，衡量「和自己的身体比」偏离多少</li>
+          <li>12 条规则：静息心率升高/过高、HRV 骤降、血氧过低/趋势降、呼吸频率升高、睡眠不足、房颤 ECG/负荷、训练负荷骤增、VO₂max 下降、体重突变</li>
+          <li>目标可行性：最近 90 天线性回归预测到期值 + 健康速度上限</li>
+        </ul>
+      </div>
+      <div class="mod">
+        <h4>service · 说 <span class="path">SummaryBuilder / LlmClient / ReportService</span></h4>
+        <p>模型只负责解释，不负责算数。</p>
+        <ul>
+          <li><code>SummaryBuilder</code>：打包几百 token 的「数据包」，不发原始样本流</li>
+          <li><code>LlmClient</code>：OpenAI 兼容 <code>/chat/completions</code>，每次调用记 token / 耗时 / 成败</li>
+          <li><code>ReportService</code>：日 / 周 / 月报、JSON → Markdown、未配 Key 时降级规则模板</li>
+        </ul>
+      </div>
+      <div class="mod">
+        <h4>service · 推 <span class="path">PushService / Scheduler</span></h4>
+        <p>Bark 推送与定时器。</p>
+        <ul>
+          <li>日报 07:30、周报周日 20:00、月报每月 1 日 09:00（网页可改 / 可关）</li>
+          <li>橙 / 红级异常即时推送，<code>dedupe_key</code> 保证同一事件只推一次</li>
+          <li><code>Scheduler</code> 每 30s 检查，<code>job_runs</code> 去重并支持补跑</li>
+        </ul>
+      </div>
+      <div class="mod">
+        <h4>service · 瘦腰计划 <span class="path">WaistPlanService</span></h4>
+        <p>12 周计划 + 免登录打卡。</p>
+        <ul>
+          <li>每日时刻表 9–10 项、7 天训练轮换、腰围记录与目标</li>
+          <li><code>#/plan?k=&lt;每日令牌&gt;</code> 免登录打卡页，点通知即开</li>
+          <li>07:00 时刻表、18:30 训练两条推送；打卡率写进每日简报</li>
+        </ul>
+      </div>
+      <div class="mod">
+        <h4>web <span class="path">/web</span></h4>
+        <p>接口层，四个入口。</p>
+        <ul>
+          <li><code>AuthController</code>：<code>/api/auth/*</code>（登录、me、改密）</li>
+          <li><code>IngestController</code>：<code>/api/v1/*</code>，API Key 鉴权、公开</li>
+          <li><code>ApiController</code>：<code>/api/dashboard|metrics|reports|goals|measurements|settings|usage|admin|ask</code></li>
+          <li><code>PlanController</code>：<code>/api/public/plan</code> 免登录令牌 + 登录后的计划接口</li>
+          <li><code>Json</code>：JDBC 行 → 小写 key + 时间字符串</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3 style="font-size:16px;margin:26px 0 10px;color:var(--ink-2)">前端 · src/pages 与公共件</h3>
+    <div class="table-card card">
+      <table>
+        <thead><tr><th style="width:180px">文件</th><th>职责</th></tr></thead>
+        <tbody>
+          <tr><td><code>App.tsx</code></td><td>HashRouter、登录态守卫（仅 <code>/login</code>、<code>/plan</code> 公开）、侧边栏布局与 8 项导航</td></tr>
+          <tr><td><code>api.ts</code></td><td>fetch 封装：自动带 JWT、401 回登录页；<code>new URL('api', document.baseURI)</code> 让根路径与 <code>/watchdoctor/</code> 都能跑</td></tr>
+          <tr><td><code>pages/Dashboard.tsx</code></td><td>概览：结论条、8 张指标卡（数值 / 基线偏离 / 14 天迷你曲线）、发现、目标、睡眠、推送、运动、ECG</td></tr>
+          <tr><td><code>pages/PublicPlan.tsx</code></td><td>瘦腰计划免登录打卡页，用 URL 里的每日令牌 <code>k</code> 调 <code>/api/public/plan</code></td></tr>
+          <tr><td><code>pages/Trends.tsx</code></td><td>任意指标 7/30/90/180/365 天折线、区间统计、每日明细</td></tr>
+          <tr><td><code>pages/Reports.tsx</code></td><td>报告列表 + Markdown 详情 + 立即生成 / 生成并推送 / 补推</td></tr>
+          <tr><td><code>pages/Goals.tsx</code></td><td>目标列表、可行性结论、历史曲线 vs 目标线、增删改</td></tr>
+          <tr><td><code>pages/Ask.tsx</code> / <code>History.tsx</code> / <code>Settings.tsx</code></td><td>问医生单轮问答；原始样本 / 睡眠 / 运动 / ECG / 发现 / 接入日志；个人资料、Bark、计划、大模型、密钥、导入、Token 用量、测试数据、改密</td></tr>
+          <tr><td><code>components/Chart.tsx</code></td><td>自绘 SVG：Sparkline / LineChart（hover tooltip、目标线、基线）/ Bars / Progress，不引 ECharts</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 style="font-size:16px;margin:26px 0 10px;color:var(--ink-2)">数据表（schema.sql，共 16 张）</h3>
+    <div class="card" style="font-size:13.5px;color:var(--ink-2)">
+      <code class="inline">users</code> · <code class="inline">profile</code> · <code class="inline">user_settings(payload)</code> · <code class="inline">raw_samples</code>（唯一键 user+metric+ts+source）· <code class="inline">sleep_sessions</code> · <code class="inline">workouts</code> · <code class="inline">ecg_records</code> · <code class="inline">findings</code>（rule 唯一）· <code class="inline">reports</code> · <code class="inline">alerts</code>（dedupe_key 唯一）· <code class="inline">goals</code> · <code class="inline">llm_usage</code> · <code class="inline">ingest_log</code> · <code class="inline">job_runs</code> · <code class="inline">task_completions</code>（瘦腰打卡）· <code class="inline">ask_history</code>（问医生记录）
+      <p style="margin:12px 0 0;color:var(--ink-3);font-size:12.8px">注意：H2 2.x 把 <code class="inline">VALUE</code> / <code class="inline">DAY</code> / <code class="inline">JSON</code> 当关键字，所以列名写成 <code class="inline">val</code> / <code class="inline">finding_date</code> / <code class="inline">payload</code>，改 SQL 时别改回去。</p>
+    </div>
+  </section>
+
+  <!-- 4. 怎么跑起来 -->
+  <section id="run">
+    <h2><span class="num">04</span>怎么跑起来（本地）</h2>
+    <p class="sub">后端一个 jar、前端一个 dev server，中间靠 Vite 代理连起来；数据库是 H2 文件，第一次启动自动建表，不需要装任何外部服务。</p>
+
+    <div class="callout" style="margin-bottom:18px">
+      <span>⚠️</span>
+      <div><b>本机默认 java 是 1.8，必须先切到 17。</b>否则 Maven 编译 Spring Boot 3 会直接失败：<code class="inline">export JAVA_HOME=$(/usr/libexec/java_home -v 17)</code>（本机已装 Temurin 17.0.7）。</div>
+    </div>
+
+    <div class="steps">
+      <div class="step">
+        <div class="n">1</div>
+        <div>
+          <h4>构建并启动后端（18080）</h4>
+          <p class="hint">首次会下载依赖，产物是 <code class="inline">backend/target/appwatchdoctor.jar</code>；数据文件落在你指定的 <code class="inline">--watchdoctor.data-dir</code>。</p>
+          <div class="code-wrap">
+<pre>export JAVA_HOME=$(/usr/libexec/java_home -v 17)
+cd backend
+mvn -DskipTests package
+
+java -jar target/appwatchdoctor.jar \
+  --server.port=18080 \
+  --watchdoctor.data-dir=./data \
+  --watchdoctor.admin-password=watchdoctor \
+  --watchdoctor.scheduler-enabled=false   <span class="c"># 本地别让它定时推 Bark</span></pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="n">2</div>
+        <div>
+          <h4>启动前端（5173，代理 /api → 18080）</h4>
+          <p class="hint">Vite 的 <code class="inline">server.proxy</code> 已经把 <code class="inline">/api</code> 转给后端，不用配跨域。</p>
+          <div class="code-wrap">
+<pre>cd frontend
+npm install --registry=https://registry.npmmirror.com
+npm run dev        <span class="c"># http://localhost:5173</span></pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="n">3</div>
+        <div>
+          <h4>登录并做一次健康检查</h4>
+          <p class="hint">账号 <code class="inline">admin</code>，密码用启动参数里的 <code class="inline">watchdoctor</code>（不传则用 application.yml 默认值）。</p>
+          <div class="code-wrap">
+<pre>curl -s http://127.0.0.1:18080/api/v1/ping        <span class="c"># {"ok":true,"service":"appwatchdoctor",...}</span>
+curl -s -X POST http://127.0.0.1:18080/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"admin","password":"watchdoctor"}'</pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="n">4</div>
+        <div>
+          <h4>没有手表数据也能先看效果</h4>
+          <p class="hint">登录后在「配置 → 测试数据」一键生成 90 天演示数据（标记 <code class="inline">test=true</code>，可一键清除，不影响真实数据）；或直接调接口：</p>
+          <div class="code-wrap">
+<pre>curl -s -X POST 'http://127.0.0.1:18080/api/admin/seed-test-data?days=90' \
+  -H "Authorization: Bearer &lt;token&gt;"</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="callout info" style="margin-top:18px">
+      <span>ℹ️</span>
+      <div>大模型与 Bark 都是<b>可选项</b>：不填 API Key 时报告自动走规则模板，「问医生」会提示去配置；不填 Bark 地址时只是不推手机，网页功能完整。</div>
+    </div>
+  </section>
+
+  <!-- 5. 部署 -->
+  <section id="deploy">
+    <h2><span class="num">05</span>部署与关键配置</h2>
+    <p class="sub">正式构建和运行都在服务器上完成，本地只需要能免密 ssh 上去。</p>
+
+    <div class="grid g2">
+      <div class="card">
+        <h4 style="margin:0 0 8px;font-size:15px">一键部署</h4>
+        <div class="code-wrap">
+<pre>./scripts/deploy.sh
+<span class="c"># 或指定目标：HOST=root@x.x.x.x ./scripts/deploy.sh</span></pre>
+        </div>
+        <p style="font-size:13.5px;color:var(--ink-2);margin:12px 0 0">脚本做这些事：打包上传源码 → 服务器上 Maven 构建 jar、npm 构建 <code class="inline">dist</code> → 安装 / 重启 <code class="inline">systemd</code> 服务 <code class="inline">appwatchdoctor</code> → 写 Nginx 站点（18081 独立站点 + 80 端口 <code class="inline">/watchdoctor/</code>）→ 放行 ufw → 健康检查。首次运行会生成 <code class="inline">/opt/appwatchdoctor/app.env</code>（随机管理员密码、JWT 密钥）。</p>
+      </div>
+      <div class="card">
+        <h4 style="margin:0 0 8px;font-size:15px">服务器上的目录</h4>
+        <div class="code-wrap">
+<pre>/opt/appwatchdoctor/
+├── app.env      <span class="c"># 环境变量（含 ADMIN_PASSWORD、JWT_SECRET）</span>
+├── src/         <span class="c"># 上传的源码</span>
+├── web/         <span class="c"># 前端 dist 产物，Nginx 直接托管</span>
+├── data/        <span class="c"># watchdoctor.mv.db + jwt.secret</span>
+├── import/      <span class="c"># export.xml(.gz) 导入目录</span>
+└── logs/app.log</pre>
+        </div>
+        <p style="font-size:13.5px;color:var(--ink-2);margin:12px 0 0">备份 = 拷贝 <code class="inline">data/</code> 目录；服务限 <code class="inline">-Xmx384m</code>，1.7GB 小机器实测常驻 150–250MB。</p>
+      </div>
+    </div>
+
+    <h3 style="font-size:16px;margin:26px 0 10px;color:var(--ink-2)">环境变量（app.env）</h3>
+    <div class="table-card card">
+      <table>
+        <thead><tr><th style="width:250px">变量</th><th>作用</th></tr></thead>
+        <tbody>
+          <tr><td><code>SERVER_PORT</code></td><td>后端监听端口，默认 <code>18080</code>（只监听本机，由 Nginx 反代）</td></tr>
+          <tr><td><code>WATCHDOCTOR_DATA_DIR</code></td><td>H2 文件库与 <code>jwt.secret</code> 所在目录</td></tr>
+          <tr><td><code>ADMIN_USERNAME</code> / <code>ADMIN_PASSWORD</code></td><td>首次启动创建的管理员账号；之后在网页改密</td></tr>
+          <tr><td><code>JWT_SECRET</code></td><td>登录令牌签名密钥，留空自动生成并写入 <code>data/jwt.secret</code></td></tr>
+          <tr><td><code>INGEST_KEY</code></td><td>数据上报 API Key（留空首次启动随机生成，网页可轮换）</td></tr>
+          <tr><td><code>SCHEDULER_ENABLED</code></td><td><code>true</code> 开启日报 / 周报 / 月报 / 异常推送定时器</td></tr>
+          <tr><td><code>BARK_BASE_URL</code> / <code>LLM_API_KEY</code></td><td>首次启动写入的默认 Bark 地址 / 大模型 Key，之后以网页配置为准</td></tr>
+          <tr><td><code>TZ</code></td><td><code>Asia/Shanghai</code>（定时任务按此时区算）</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 6. 坑 -->
+  <section id="pitfalls">
+    <h2><span class="num">06</span>几个容易踩的坑</h2>
+    <p class="sub">这些是代码与文档里明确记下的约定，改代码前先看一眼。</p>
+    <div class="grid g2">
+      <div class="mod">
+        <h4>JDK 必须是 17</h4>
+        <p>本机 <code>java -version</code> 默认是 1.8。构建前务必 <code>export JAVA_HOME=$(/usr/libexec/java_home -v 17)</code>，Maven 才会用对编译器。</p>
+      </div>
+      <div class="mod">
+        <h4>H2 关键字列名</h4>
+        <p><code>VALUE</code> / <code>DAY</code> / <code>JSON</code> 是 H2 2.x 保留字，列名用 <code>val</code> / <code>finding_date</code> / <code>payload</code>；顺手改成漂亮名字会直接建表失败。</p>
+      </div>
+      <div class="mod">
+        <h4>两套路径都要能跑</h4>
+        <p>Vite <code>base: './'</code>、API 前缀用 <code>document.baseURI</code> 算、路由用 Hash —— 这样 <code>/</code>（18081）和 <code>/watchdoctor/</code>（80）共用同一份产物，不需要服务端 history fallback。</p>
+      </div>
+      <div class="mod">
+        <h4>改完前端要重新构建</h4>
+        <p>服务器托管的是 <code>web/</code> 里的静态产物，改源码后要重跑 <code>./scripts/deploy.sh</code>（或在服务器跑 <code>remote-install.sh</code>），刷新页面不会自动生效。</p>
+      </div>
+      <div class="mod">
+        <h4>接口 401 先看令牌</h4>
+        <p>JWT 有效期 30 天；若 <code>data/jwt.secret</code> 被删，历史令牌全部失效，需要重新登录。上报接口则走独立的 <code>X-API-Key</code>，和登录无关。</p>
+      </div>
+      <div class="mod">
+        <h4>模型挂了不影响出报告</h4>
+        <p>LLM 调用失败或未配置时，报告退回规则模板（<code>generated_by=rule-template</code>），规则与基线计算完全不依赖模型。</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="inner">
+    <span>Apple Watch 医生 · 项目导览</span>
+    <span class="dot">·</span>
+    <span>详细文档：README.md · DESIGN.md · docs/API.md · docs/DEPLOYMENT.md</span>
+    <span class="dot">·</span>
+    <span>个人健康管理工具，不是医疗器械，不提供诊断或治疗建议。</span>
+  </div>
+</footer>
+
+<script>
+  document.querySelectorAll('a[href^="#"]').forEach(function (a) {
+    a.addEventListener('click', function () {
+      var el = document.querySelector(a.getAttribute('href'));
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+</script>
+</body>
+</html>

@@ -424,14 +424,14 @@ public class Db {
 
     public java.util.Set<LocalDate> taskDaysBetween(long userId, LocalDate from, LocalDate to) {
         java.util.Set<LocalDate> out = new java.util.HashSet<>();
-        for (java.sql.Date d : jdbc.queryForList("SELECT DISTINCT plan_day FROM task_completions WHERE user_id=? AND plan_day>=? AND plan_day<=?", java.sql.Date.class, userId, java.sql.Date.valueOf(from), java.sql.Date.valueOf(to))) {
+        for (java.sql.Date d : jdbc.queryForList("SELECT DISTINCT plan_day FROM task_completions WHERE user_id=? AND task_key LIKE 'w%' AND plan_day>=? AND plan_day<=?", java.sql.Date.class, userId, java.sql.Date.valueOf(from), java.sql.Date.valueOf(to))) {
             out.add(d.toLocalDate());
         }
         return out;
     }
 
     public int taskCountBetween(long userId, LocalDate from, LocalDate to) {
-        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM task_completions WHERE user_id=? AND plan_day>=? AND plan_day<=?", Integer.class, userId, java.sql.Date.valueOf(from), java.sql.Date.valueOf(to));
+        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM task_completions WHERE user_id=? AND task_key LIKE 'w%' AND plan_day>=? AND plan_day<=?", Integer.class, userId, java.sql.Date.valueOf(from), java.sql.Date.valueOf(to));
         return n == null ? 0 : n;
     }
 
